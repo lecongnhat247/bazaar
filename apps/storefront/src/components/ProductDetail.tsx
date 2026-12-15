@@ -14,7 +14,26 @@ type Product = {
   sku: string;
   price: number | string;
   currency: string;
+  images?: { url: string; altText?: string | null }[];
+  attributes?: Record<string, string>;
 };
+
+function AttributeList({ attributes }: { attributes?: Record<string, string> }) {
+  const entries = Object.entries(attributes ?? {}).filter(([, value]) => value);
+  if (entries.length === 0) {
+    return null;
+  }
+  return (
+    <dl className={styles.facts}>
+      {entries.map(([key, value]) => (
+        <div key={key}>
+          <dt>{key}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function ProductDetail({ id }: { id: string }) {
   const cart = useCart();
@@ -68,8 +87,16 @@ export function ProductDetail({ id }: { id: string }) {
     <section className={styles.page}>
       <p className={styles.kicker}>{product.sku}</p>
       <h1 className={styles.title}>{product.name}</h1>
+      {(product.images ?? []).length > 0 ? (
+        <div className={styles.actions}>
+          {product.images?.map((image) => (
+            <img key={image.url} className={styles.hero} src={image.url} alt={image.altText || product.name} />
+          ))}
+        </div>
+      ) : null}
       <p className={styles.price}>{money(product.price, product.currency)}</p>
-      <p className={styles.lede}>{product.description || "No description was published."}</p>
+      <p className={styles.lede}>{product.description || "No description is stored for this product."}</p>
+      <AttributeList attributes={product.attributes} />
       <div className={styles.actions}>
         <label>
           Quantity

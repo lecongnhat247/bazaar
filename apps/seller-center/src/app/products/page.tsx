@@ -15,7 +15,7 @@ export default function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams({ mine: "true", page: String(page), size: "20" });
+    const params = new URLSearchParams({ mine: "true", page: String(page), size: "50" });
     if (status) {
       params.set("status", status);
     }
@@ -56,11 +56,12 @@ export default function ProductsPage() {
         <div className={styles.tableWrap}>
           <table>
             <thead>
-              <tr><th>Name</th><th>SKU</th><th>Price</th><th>Status</th></tr>
+              <tr><th></th><th>Name</th><th>SKU</th><th>Price</th><th>Status</th></tr>
             </thead>
             <tbody>
               {result.items.map((product) => (
                 <tr key={product.id}>
+                  <td>{product.images[0] ? <img className={styles.thumb} src={product.images[0].url} alt="" /> : null}</td>
                   <td><Link href={`/products/${product.id}`}>{product.name}</Link></td>
                   <td>{product.sku}</td>
                   <td>{money(product.price, product.currency)}</td>

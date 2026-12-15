@@ -367,6 +367,13 @@ public class ProductService {
         return copy;
     }
 
+    private static boolean allowedImageUrl(String url) {
+        if (url.startsWith("https://") || url.startsWith("http://")) {
+            return !url.contains(" ");
+        }
+        return url.matches("/media/[a-z0-9]+(?:-[a-z0-9]+)*\\.svg");
+    }
+
     private static List<ProductImage> images(List<ImageRequest> requests) {
         if (requests == null || requests.isEmpty()) {
             return List.of();
@@ -375,7 +382,7 @@ public class ProductService {
         for (int i = 0; i < requests.size(); i++) {
             ImageRequest request = requests.get(i);
             String url = request.url().trim();
-            if (!(url.startsWith("https://") || url.startsWith("http://"))) {
+            if (!allowedImageUrl(url)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "images is invalid");
             }
             images.add(new ProductImage(UUID.randomUUID(), url, blankToNull(request.altText()), i));

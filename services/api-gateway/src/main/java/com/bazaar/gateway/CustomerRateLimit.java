@@ -55,7 +55,8 @@ public class CustomerRateLimit {
     private static String group(String path) {
         if (path.startsWith("/api/v1/products")
                 || path.startsWith("/api/v1/categories")
-                || path.startsWith("/api/v1/catalog")) {
+                || path.startsWith("/api/v1/catalog")
+                || path.startsWith("/media/")) {
             return "catalog";
         }
         if (path.startsWith("/api/v1/orders")) {

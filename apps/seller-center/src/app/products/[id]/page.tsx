@@ -82,7 +82,17 @@ export default function ProductDetailPage() {
       </div>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {notice ? <p className={styles.good} role="status">{notice}</p> : null}
-      {product.images[0] ? <p className={styles.note}>Image: {product.images[0].url}</p> : <p className={styles.note}>No image address yet.</p>}
+      {product.images[0] ? (
+        <img className={styles.photo} src={product.images[0].url} alt={product.images[0].altText || product.name} />
+      ) : <p className={styles.note}>No image is stored for this product.</p>}
+      {product.description ? <p className={styles.lede}>{product.description}</p> : null}
+      {Object.entries(product.attributes ?? {}).length > 0 ? (
+        <dl className={styles.facts}>
+          {Object.entries(product.attributes ?? {}).map(([key, value]) => (
+            <div key={key}><dt>{key}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+      ) : null}
       <ProductForm categories={categories} initial={product} onSaved={setProduct} />
     </main>
   );

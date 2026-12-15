@@ -75,6 +75,46 @@
   color: var(--ink-soft);
 }
 
+.photo {
+  width: min(100%, 16rem);
+  height: 10rem;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--paper, #f6f1ea);
+}
+
+.thumb {
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+  border-radius: 0.4rem;
+  background: var(--paper, #f6f1ea);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.6rem 1rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.facts div {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.facts dt {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  text-transform: capitalize;
+}
+
+.facts dd {
+  margin: 0;
+}
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));

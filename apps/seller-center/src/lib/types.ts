@@ -17,6 +17,7 @@ export type Product = {
   status: "DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED";
   categoryId: string;
   images: { url: string; altText: string | null }[];
+  attributes?: Record<string, string>;
 };
 
 export type ProductPage = {

@@ -57,8 +57,9 @@ export function ProductForm({
       setError("Price must be at least 0.01 with at most two decimal places.");
       return;
     }
-    if (fields.imageUrl.trim() && !/^https?:\/\//.test(fields.imageUrl.trim())) {
-      setError("An image address must start with http:// or https://.");
+    const imageUrl = fields.imageUrl.trim();
+    if (imageUrl && !/^https?:\/\/\S+$/.test(imageUrl) && !/^\/media\/[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/.test(imageUrl)) {
+      setError("An image address must be an http(s) URL or a catalog media path.");
       return;
     }
     const body = {
@@ -68,10 +69,10 @@ export function ProductForm({
       sku: fields.sku.trim(),
       price: fields.price,
       currency: fields.currency.trim().toUpperCase(),
-      images: fields.imageUrl.trim()
-        ? [{ url: fields.imageUrl.trim(), altText: fields.altText.trim() }]
+      images: imageUrl
+        ? [{ url: imageUrl, altText: fields.altText.trim() }]
         : [],
-      attributes: {},
+      attributes: initial?.attributes ?? {},
     };
     setPending(true);
     try {
@@ -118,8 +119,11 @@ export function ProductForm({
       </label>
       <label>
         Image address
-        <input value={fields.imageUrl} onChange={(event) => update("imageUrl", event.target.value)} placeholder="https://" />
+        <input value={fields.imageUrl} onChange={(event) => update("imageUrl", event.target.value)} placeholder="https:// or /media/name.svg" />
       </label>
+      {fields.imageUrl.trim() ? (
+        <img className={styles.photo} src={fields.imageUrl.trim()} alt={fields.altText.trim() || fields.name.trim() || "Product"} />
+      ) : null}
       <label>
         Image description
         <input value={fields.altText} onChange={(event) => update("altText", event.target.value)} maxLength={160} />

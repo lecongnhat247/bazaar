@@ -7,7 +7,16 @@ import { isAdmin } from "@/lib/roles";
 import { useSession } from "@/components/Shell";
 import styles from "../../admin.module.css";
 
-type Product = { id: string; name: string; sku: string; sellerId: string; status: string; description: string | null };
+type Product = {
+  id: string;
+  name: string;
+  sku: string;
+  sellerId: string;
+  status: string;
+  description: string | null;
+  images?: { url: string; altText: string | null }[];
+  attributes?: Record<string, string>;
+};
 type Entry = { actorSubject: string; reason: string; resultStatus: string; createdAt: string };
 
 const STATUSES = ["DRAFT", "ACTIVE", "INACTIVE", "ARCHIVED"];
@@ -58,7 +67,17 @@ export default function ProductDetailPage() {
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {message ? <p className={styles.good}>{message}</p> : null}
       {product ? <p>{product.sku} · seller {product.sellerId} · {product.status}</p> : null}
-      {product ? <p>{product.description || "No description."}</p> : null}
+      {product?.images?.[0] ? (
+        <img className={styles.photo} src={product.images[0].url} alt={product.images[0].altText || product.name} />
+      ) : null}
+      {product ? <p>{product.description || "No description is stored for this product."}</p> : null}
+      {product && Object.keys(product.attributes ?? {}).length > 0 ? (
+        <dl className={styles.facts}>
+          {Object.entries(product.attributes ?? {}).map(([key, value]) => (
+            <div key={key}><dt>{key}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+      ) : null}
       {admin ? (
         <form className={styles.form} onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <label>Status

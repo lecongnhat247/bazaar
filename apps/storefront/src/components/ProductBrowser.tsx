@@ -5,12 +5,18 @@ import { useEffect, useState } from "react";
 import { money } from "@/lib/money";
 import styles from "@/app/shop.module.css";
 
+type ProductImage = { url: string; altText?: string | null };
+
 type Product = {
   id: string;
   name: string;
+  description?: string | null;
   price: number | string;
   currency: string;
   sku: string;
+  categoryId?: string;
+  images?: ProductImage[];
+  attributes?: Record<string, string>;
 };
 
 type Category = { id: string; name: string };
@@ -68,17 +74,25 @@ export function ProductBrowser() {
           </button>
         ))}
       </div>
-      <ProductResults key={`${query}:${categoryId}`} query={query} categoryId={categoryId} />
+      <ProductResults key={`${query}:${categoryId}`} query={query} categoryId={categoryId} categories={categories} />
     </section>
   );
 }
 
-function ProductResults({ query, categoryId }: { query: string; categoryId: string }) {
+function ProductPhoto({ product }: { product: Product }) {
+  const image = product.images?.[0];
+  if (!image?.url) {
+    return <div className={styles.mark} aria-hidden="true">{product.name.slice(0, 1)}</div>;
+  }
+  return <img className={styles.photo} src={image.url} alt={image.altText || product.name} />;
+}
+
+function ProductResults({ query, categoryId, categories }: { query: string; categoryId: string; categories: Category[] }) {
   const [view, setView] = useState<View>({ kind: "loading" });
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ size: "20" });
+    const params = new URLSearchParams({ size: "50" });
     if (query.trim()) {
       params.set("q", query.trim());
     }
@@ -112,14 +126,20 @@ function ProductResults({ query, categoryId }: { query: string; categoryId: stri
       ) : null}
       {view.kind === "ready" && view.products.length > 0 ? (
         <div className={styles.grid}>
-          {view.products.map((product) => (
+          {view.products.map((product) => {
+            const category = categories.find((item) => item.id === product.categoryId);
+            const facts = Object.values(product.attributes ?? {}).slice(0, 3).join(" · ");
+            return (
             <Link key={product.id} className={styles.card} href={`/products/${product.id}`}>
-              <div className={styles.mark} aria-hidden="true">{product.name.slice(0, 1)}</div>
+              <ProductPhoto product={product} />
+              {category ? <p className={styles.kicker}>{category.name}</p> : null}
               <h2>{product.name}</h2>
-              <p className={styles.muted}>{product.sku}</p>
+              {product.description ? <p className={styles.blurb}>{product.description}</p> : null}
+              {facts ? <p className={styles.muted}>{facts}</p> : null}
               <p className={styles.price}>{money(product.price, product.currency)}</p>
             </Link>
-          ))}
+            );
+          })}
         </div>
       ) : null}
     </div>

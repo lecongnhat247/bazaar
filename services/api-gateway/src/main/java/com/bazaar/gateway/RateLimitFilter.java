@@ -29,7 +29,8 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getPath().value();
-        if (!path.startsWith("/api/v1/") || HttpMethod.OPTIONS.equals(request.getMethod())) {
+        if (HttpMethod.OPTIONS.equals(request.getMethod())
+                || !(path.startsWith("/api/v1/") || path.startsWith("/media/"))) {
             return chain.filter(exchange);
         }
         String remote = "unknown";

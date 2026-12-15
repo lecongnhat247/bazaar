@@ -108,7 +108,7 @@ class GatewayApplicationTests {
     void routesPointAtConfiguredServices() {
         var ids = routeLocator.getRoutes().map(route -> route.getId()).collectList().block();
         assertThat(ids).containsExactlyInAnyOrder(
-                "identity", "sellers", "catalog", "categories", "products", "inventory",
+                "identity", "sellers", "catalog", "categories", "products", "media", "inventory",
                 "orders", "payments", "recommendations", "analytics");
     }
 
