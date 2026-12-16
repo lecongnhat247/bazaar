@@ -19,7 +19,7 @@ export function SiteNav() {
           <button
             key={category.id}
             type="button"
-            aria-pressed={shop.categoryId === category.id}
+            aria-pressed={pathname === "/" && shop.categoryId === category.id}
             onClick={() => shop.setCategoryId(category.id)}
           >
             {category.name}
