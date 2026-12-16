@@ -54,6 +54,10 @@ public class FlashSales {
         return campaigns.list(access.subject(), clock.instant());
     }
 
+    public List<CampaignResponse> open() {
+        return campaigns.open(clock.instant());
+    }
+
     public List<CampaignResponse> monitor(Jwt jwt) {
         InventoryAccess access = InventoryAccess.from(jwt);
         if (!access.staff()) {
@@ -63,6 +67,9 @@ public class FlashSales {
     }
 
     public CampaignResponse get(Jwt jwt, UUID id) {
+        if (jwt == null) {
+            return campaigns.openOne(id, clock.instant());
+        }
         return campaigns.visible(InventoryAccess.from(jwt), id, clock.instant());
     }
 

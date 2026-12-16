@@ -16,5 +16,8 @@ public record CheckoutRequest(
         @NotEmpty @Size(max = 20) List<@Valid CheckoutItem> items,
         @NotNull @Pattern(regexp = "SUCCESS|FAILURE") String outcome,
         java.util.UUID campaignId,
-        @Size(max = 40) String couponCode) {
+        @Size(max = 40) String couponCode,
+        @Size(max = 40) String giftCardCode,
+        Boolean usePoints,
+        @Size(max = 40) String referralCode) {
 }

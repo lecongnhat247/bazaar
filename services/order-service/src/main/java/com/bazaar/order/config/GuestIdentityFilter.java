@@ -28,7 +28,22 @@ public class GuestIdentityFilter extends OncePerRequestFilter {
         if ("GET".equals(method) && "/api/v1/orders".equals(path)) {
             return true;
         }
+        if ("GET".equals(method) && "/api/v1/orders/loyalty".equals(path)) {
+            return true;
+        }
         if ("GET".equals(method) && orderId(path)) {
+            return true;
+        }
+        if ("GET".equals(method) && path.startsWith("/api/v1/orders/") && path.endsWith("/invoice")
+                && orderId(path.substring(0, path.length() - "/invoice".length()))) {
+            return true;
+        }
+        if ("POST".equals(method) && path.startsWith("/api/v1/orders/") && path.endsWith("/after-sales")
+                && orderId(path.substring(0, path.length() - "/after-sales".length()))) {
+            return true;
+        }
+        if ("GET".equals(method) && path.startsWith("/api/v1/orders/") && path.endsWith("/after-sales")
+                && orderId(path.substring(0, path.length() - "/after-sales".length()))) {
             return true;
         }
         return "POST".equals(method) && path.startsWith("/api/v1/orders/") && path.endsWith("/cancel") && orderId(path.substring(0, path.length() - "/cancel".length()));

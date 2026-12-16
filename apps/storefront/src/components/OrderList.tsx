@@ -10,7 +10,20 @@ type Order = {
   status: string;
   total: number | string;
   currency: string;
+  createdAt?: string;
+  fulfillmentStatus?: string;
 };
+
+function when(value: string | undefined) {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return date.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
 
 export function OrderList() {
   const [state, setState] = useState<"loading" | "signed-out" | "error" | "ready">("loading");
@@ -70,12 +83,16 @@ export function OrderList() {
   return (
     <section className={styles.page}>
       <h1 className={styles.title}>Your orders</h1>
+      <p className={styles.muted}>Open an order for its items, shipment notes, invoice, and a return or exchange.</p>
       <div className={styles.grid}>
         {orders.map((order) => (
           <Link key={order.id} className={styles.card} href={`/orders/${order.id}`}>
             <span className={styles.badge}>{order.status}</span>
             <h2>{money(order.total, order.currency)}</h2>
-            <p className={styles.muted}>{order.id}</p>
+            <p className={styles.muted}>{when(order.createdAt)}</p>
+            {order.fulfillmentStatus && order.fulfillmentStatus !== "NONE" ? (
+              <p className={styles.muted}>Delivery {order.fulfillmentStatus}</p>
+            ) : null}
           </Link>
         ))}
       </div>

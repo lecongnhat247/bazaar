@@ -21,6 +21,7 @@ import {
   type AddressDraft,
 } from "@/lib/account";
 import { money } from "@/lib/money";
+import { tierName } from "@/lib/offers";
 import styles from "@/app/shop.module.css";
 
 type Session = { authenticated: boolean; guest?: boolean; name?: string };
@@ -56,6 +57,7 @@ export function AccountView() {
   const [draft, setDraft] = useState<AddressDraft>(blankAddress);
   const [addressError, setAddressError] = useState("");
   const [department, setDepartment] = useState("");
+  const [loyalty, setLoyalty] = useState<{ points: number; lifetimePoints: number; tier: string; referralCode: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,6 +76,19 @@ export function AccountView() {
         const loaded = (await profileResponse.json()) as Profile;
         setProfile(loaded);
         setDisplayName(loaded.displayName ?? "");
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/loyalty", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          return;
+        }
+        setLoyalty(await response.json());
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -143,6 +158,18 @@ export function AccountView() {
           </form>
         ) : null}
         {profileError && !profile ? <p className={styles.error}>{profileError}</p> : null}
+      </div>
+
+      <div className={styles.panel}>
+        <h2>Points</h2>
+        {loyalty ? (
+          <>
+            <p>{tierName(loyalty.tier)} · {loyalty.points} points · {loyalty.lifetimePoints} lifetime</p>
+            <p className={styles.muted}>Referral code {loyalty.referralCode}. Share it yourself. No email is sent. Silver starts at 200 lifetime points and Gold at 500.</p>
+          </>
+        ) : (
+          <p className={styles.muted}>Sign in, or continue a guest checkout, to see points. A confirmed order adds one point per whole dollar paid.</p>
+        )}
       </div>
 
       <div className={styles.panel}>

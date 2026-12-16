@@ -25,6 +25,7 @@ import com.bazaar.order.checkout.DownstreamClient.CatalogProduct;
 import com.bazaar.order.checkout.OrderTransactions.Line;
 import com.bazaar.order.checkout.OrderTransactions.OrderRow;
 import com.bazaar.order.market.Coupons;
+import com.bazaar.order.market.Promotions;
 
 @Service
 public class CheckoutService {
@@ -32,25 +33,39 @@ public class CheckoutService {
     private final OrderTransactions transactions;
     private final DownstreamClient downstream;
     private final CheckoutMetrics metrics;
+    private final Promotions promotions;
     private final Clock clock;
 
-    public CheckoutService(OrderTransactions transactions, DownstreamClient downstream, CheckoutMetrics metrics, Clock clock) {
+    public CheckoutService(OrderTransactions transactions, DownstreamClient downstream, CheckoutMetrics metrics, Promotions promotions, Clock clock) {
         this.transactions = transactions;
         this.downstream = downstream;
         this.metrics = metrics;
+        this.promotions = promotions;
         this.clock = clock;
+    }
+
+    public Promotions.Catalog offers() {
+        return promotions.catalog(clock.instant());
+    }
+
+    public Promotions.LoyaltyView loyalty(Jwt jwt, String guestId) {
+        return promotions.loyalty(access(jwt, guestId).subject());
+    }
+
+    public OrderAccess customer(Jwt jwt, String guestId) {
+        return access(jwt, guestId);
     }
 
     public CheckoutOutcome checkout(
             Jwt jwt, String guestId, String idempotencyKey, List<CheckoutItem> items, String outcome, UUID campaignId,
-            String couponCode) {
+            String couponCode, String giftCardCode, Boolean usePoints, String referralCode) {
         metrics.attempt();
         try {
             OrderAccess access = access(jwt, guestId);
             String key = validKey(idempotencyKey);
             List<CheckoutItem> lines = uniqueItems(items);
             String coupon = Coupons.normalize(couponCode);
-            String hash = hash(access.subject(), outcome, campaignId, coupon, lines);
+            String hash = hash(access.subject(), outcome, campaignId, coupon, lines, giftCardCode, usePoints, referralCode);
             OrderRow existing = transactions.findByKey(key);
             if (existing != null) {
                 CheckoutOutcome replayed = new CheckoutOutcome(replay(access, existing, hash), false);
@@ -69,7 +84,10 @@ public class CheckoutService {
                         snapshot(priced),
                         clock.instant(),
                         campaignId,
-                        coupon);
+                        coupon,
+                        giftCardCode,
+                        Boolean.TRUE.equals(usePoints),
+                        referralCode);
                 metrics.accepted();
                 return new CheckoutOutcome(transactions.response(created), true);
             } catch (DataIntegrityViolationException conflict) {
@@ -270,14 +288,19 @@ public class CheckoutService {
     }
 
     private static String hash(
-            String customer, String outcome, UUID campaignId, String coupon, List<CheckoutItem> items) {
+            String customer, String outcome, UUID campaignId, String coupon, List<CheckoutItem> items,
+            String giftCardCode, Boolean usePoints, String referralCode) {
         String body = items.stream()
                 .sorted(Comparator.comparing(CheckoutItem::productId))
                 .map(item -> item.productId() + ":" + item.quantity())
                 .reduce((left, right) -> left + "," + right)
                 .orElse("");
         String campaign = campaignId == null ? "" : campaignId.toString();
-        return digest(customer + "|" + outcome + "|" + campaign + "|" + (coupon == null ? "" : coupon) + "|" + body);
+        String gift = giftCardCode == null ? "" : giftCardCode.trim().toUpperCase(java.util.Locale.ROOT);
+        String referral = referralCode == null ? "" : referralCode.trim().toUpperCase(java.util.Locale.ROOT);
+        String points = Boolean.TRUE.equals(usePoints) ? "points" : "";
+        return digest(customer + "|" + outcome + "|" + campaign + "|" + (coupon == null ? "" : coupon)
+                + "|" + gift + "|" + points + "|" + referral + "|" + body);
     }
 
     private static String digest(String source) {

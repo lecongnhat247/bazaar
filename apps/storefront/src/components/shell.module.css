@@ -8,6 +8,27 @@
   flex: 1;
 }
 
+.reminder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.8rem;
+  align-items: center;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.7rem 1.25rem;
+  color: var(--ink-soft);
+}
+
+.reminder a,
+.reminder button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .header {
   position: sticky;
   top: 0;

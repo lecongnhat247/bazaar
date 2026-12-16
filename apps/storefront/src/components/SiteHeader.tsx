@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { SearchBox } from "@/components/SearchBox";
 import { useShop } from "@/components/ShopProvider";
 import { cartCount } from "@/lib/cart";
+import { getNoticeSnapshot, getServerNotices, subscribeNotices } from "@/lib/wishlist";
 import { useCart } from "@/components/CartProvider";
 import styles from "./shell.module.css";
 
@@ -25,6 +26,7 @@ export function SiteHeader() {
   }, []);
 
   const count = cartCount(cart.lines);
+  const notices = useSyncExternalStore(subscribeNotices, getNoticeSnapshot, getServerNotices);
 
   return (
     <header className={styles.header}>
@@ -36,6 +38,7 @@ export function SiteHeader() {
           <SearchBox query={shop.query} onQuery={shop.setQuery} />
         </div>
         <nav className={styles.tools} aria-label="Account">
+          <Link href="/wishlist">Saved{notices.length > 0 ? ` (${notices.length})` : ""}</Link>
           <Link href="/account">Account</Link>
           <Link href="/cart">Cart{count > 0 ? ` (${count})` : ""}</Link>
           {session.authenticated ? (

@@ -25,6 +25,12 @@ export function SiteNav() {
             {category.name}
           </button>
         ))}
+        <Link href="/flash" aria-current={pathname.startsWith("/flash") ? "page" : undefined}>
+          Sale
+        </Link>
+        <Link href="/offers" aria-current={pathname.startsWith("/offers") ? "page" : undefined}>
+          Offers
+        </Link>
         <Link href="/orders" aria-current={pathname.startsWith("/orders") ? "page" : undefined}>
           Orders
         </Link>

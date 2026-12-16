@@ -962,6 +962,23 @@ class InventoryApplicationTests {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void openCampaignsAreReadableWithoutAToken() throws Exception {
+        UUID productId = UUID.randomUUID();
+        UUID id = campaign("seller-open", productId, 100, 100, 1);
+        MvcResult open = mockMvc.perform(get("/api/v1/inventory/campaigns/open"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String body = open.getResponse().getContentAsString();
+        assertThat(body).contains(id.toString());
+        assertThat(body).contains("\"quota\":100");
+        assertThat(body).contains("\"remaining\":100");
+        mockMvc.perform(get("/api/v1/inventory/campaigns/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.price").value(9.00));
+    }
+
     private UUID campaign(String seller, UUID productId, int onHand, int quota, int limit) throws Exception {
         inventory.setOnHand(token(seller, "SELLER"), productId, onHand);
         String windowStart = Instant.now().minusSeconds(60).toString();

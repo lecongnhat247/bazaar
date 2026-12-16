@@ -913,3 +913,71 @@
   margin: 0;
   font-size: 1.2rem;
 }
+
+.stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.flash {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+.clock {
+  display: flex;
+  gap: 0.6rem;
+  margin: 0.8rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock span {
+  min-width: 4.2rem;
+  padding: 0.55rem 0.4rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 0.8rem;
+  background: var(--card);
+  text-align: center;
+}
+
+.clock strong {
+  display: block;
+  font-size: 1.4rem;
+}
+
+.clock small {
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.badge {
+  display: inline-flex;
+  margin: 0 0 0.6rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.badge[data-room="soldout"] {
+  background: var(--accent);
+}
+
+.price s {
+  color: var(--ink-soft);
+  font-weight: 450;
+}
+
+@media (max-width: 700px) {
+  .flash {
+    grid-template-columns: 1fr;
+  }
+}

@@ -19,6 +19,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus", "/api/v1/orders/info").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/orders/offers").permitAll()
                         .requestMatchers(GuestIdentityFilter::customerRoute).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()))

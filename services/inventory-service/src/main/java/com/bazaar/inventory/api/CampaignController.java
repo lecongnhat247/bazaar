@@ -41,6 +41,11 @@ public class CampaignController {
         return ResponseEntity.created(URI.create("/api/v1/inventory/campaigns/" + created.id())).body(created);
     }
 
+    @GetMapping("/open")
+    public List<CampaignResponse> open() {
+        return campaigns.open();
+    }
+
     @GetMapping("/monitor")
     public List<CampaignResponse> monitor(@AuthenticationPrincipal Jwt jwt) {
         return campaigns.monitor(jwt);

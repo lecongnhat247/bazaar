@@ -124,6 +124,36 @@ class FlashCampaigns {
                 """, this::row);
     }
 
+    List<CampaignResponse> open(Instant now) {
+        jdbc.update("""
+                UPDATE flash_campaign
+                SET status = 'ENDED', updated_at = ?
+                WHERE status IN ('SCHEDULED', 'ACTIVE') AND ends_at <= ?
+                """, Timestamp.from(now), Timestamp.from(now));
+        jdbc.update("""
+                UPDATE flash_campaign
+                SET status = 'ACTIVE', updated_at = ?
+                WHERE status = 'SCHEDULED' AND starts_at <= ? AND ends_at > ?
+                """, Timestamp.from(now), Timestamp.from(now), Timestamp.from(now));
+        return jdbc.query("""
+                SELECT id, seller_id, product_id, price, currency, status, quota, remaining,
+                       per_customer_limit, starts_at, ends_at
+                FROM flash_campaign
+                WHERE status IN ('SCHEDULED', 'ACTIVE')
+                ORDER BY CASE status WHEN 'ACTIVE' THEN 0 ELSE 1 END, remaining DESC, starts_at
+                LIMIT 20
+                """, this::row);
+    }
+
+    CampaignResponse openOne(UUID id, Instant now) {
+        promote(id, now);
+        CampaignResponse campaign = get(id);
+        if (!"SCHEDULED".equals(campaign.status()) && !"ACTIVE".equals(campaign.status())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign was not found.");
+        }
+        return campaign;
+    }
+
     CampaignResponse visible(InventoryAccess access, UUID id, Instant now) {
         promote(id, now);
         CampaignResponse campaign = get(id);

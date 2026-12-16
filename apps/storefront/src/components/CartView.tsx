@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { browserEstimate, checkoutLines, quantityWithinStock } from "@/lib/cart";
 import { asAmount, discountPercent, stockLabel, stockLevel } from "@/lib/merchandising";
+import { readExtras, shippingCents, writeExtras, type OfferCatalog } from "@/lib/offers";
 import { money, priceText } from "@/lib/money";
 import { variantFacts } from "@/lib/product-page";
 import { rememberWishlist } from "@/lib/wishlist";
@@ -235,15 +236,8 @@ export function CartView() {
           <aside className={`${styles.panel} ${styles.cartSummary}`}>
             <h2 className={styles.sectionTitle}>Order summary</h2>
             <p className={styles.muted}>{chosen.length} {chosen.length === 1 ? "item" : "items"} selected</p>
-            {estimate ? (
-              <dl className={styles.summary}>
-                <div><dt>Merchandise</dt><dd>{money(estimate.merchandise, estimate.currency)}</dd></div>
-                <div><dt>Shipping</dt><dd>{money(estimate.shipping, estimate.currency)}</dd></div>
-                <div><dt>Tax</dt><dd>{money(estimate.tax, estimate.currency)}</dd></div>
-                <div><dt>Browser estimate</dt><dd>{money(estimate.shown, estimate.currency)}</dd></div>
-              </dl>
-            ) : <p className={styles.muted}>Select an item to see an estimate.</p>}
-            <p className={styles.muted}>Shipping and tax are 0. This shop does not add either. A coupon is not included in the estimate.</p>
+            {estimate ? <CartEstimate merchandise={estimate.merchandise} currency={estimate.currency} /> : <p className={styles.muted}>Select an item to see an estimate.</p>}
+            <OfferFields />
             <label>
               Coupon code
               <input className={styles.input} value={cart.coupon} maxLength={40} autoComplete="off" aria-label="Coupon code" onChange={(event) => cart.setCoupon(event.target.value)} />
@@ -261,5 +255,60 @@ export function CartView() {
         </div>
       )}
     </section>
+  );
+}
+
+function CartEstimate({ merchandise, currency }: { merchandise: string; currency: string }) {
+  const [shipping, setShipping] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/offers", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          return;
+        }
+        const body = (await response.json()) as OfferCatalog;
+        const fee = Math.round(Number(body.shipping?.fee ?? 0) * 100);
+        const threshold = Math.round(Number(body.shipping?.freeThreshold ?? 0) * 100);
+        setShipping(shippingCents(Math.round(Number(merchandise) * 100), fee, threshold));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [merchandise]);
+  const shown = ((Math.round(Number(merchandise) * 100) + shipping) / 100).toFixed(2);
+  return (
+    <>
+      <dl className={styles.summary}>
+        <div><dt>Merchandise</dt><dd>{money(merchandise, currency)}</dd></div>
+        <div><dt>Shipping estimate</dt><dd>{money((shipping / 100).toFixed(2), currency)}</dd></div>
+        <div><dt>Tax</dt><dd>{money("0.00", currency)}</dd></div>
+        <div><dt>Browser estimate</dt><dd>{money(shown, currency)}</dd></div>
+      </dl>
+      <p className={styles.muted}>The shipping line uses the published flat fee. Coupons, automatic offers, points, and gift cards are priced by the server. Tax is 0. This is not a carrier quote.</p>
+    </>
+  );
+}
+
+function OfferFields() {
+  const [extras, setExtras] = useState(readExtras);
+  function save(next: typeof extras) {
+    setExtras(next);
+    writeExtras(next);
+  }
+  return (
+    <>
+      <label>
+        Gift card
+        <input className={styles.input} value={extras.giftCard} maxLength={40} autoComplete="off" aria-label="Gift card" onChange={(event) => save({ ...extras, giftCard: event.target.value })} />
+      </label>
+      <label>
+        Referral code
+        <input className={styles.input} value={extras.referral} maxLength={40} autoComplete="off" aria-label="Referral code" onChange={(event) => save({ ...extras, referral: event.target.value })} />
+      </label>
+      <label>
+        <input type="checkbox" checked={extras.usePoints} onChange={(event) => save({ ...extras, usePoints: event.target.checked })} /> Use my points
+      </label>
+      <p className={styles.muted}>The server decides how much a gift card or points are worth. One point is one cent, and one cent stays on the simulated card.</p>
+    </>
   );
 }

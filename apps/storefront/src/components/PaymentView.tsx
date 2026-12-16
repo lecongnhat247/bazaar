@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
 import { checkoutLines } from "@/lib/cart";
+import { readExtras } from "@/lib/offers";
 import styles from "@/app/shop.module.css";
 
 export function PaymentView() {
@@ -14,11 +15,13 @@ export function PaymentView() {
   const [pending, setPending] = useState<"SUCCESS" | "FAILURE" | null>(null);
   const lines = checkoutLines(cart);
   const couponCode = cart.coupon.trim();
+  const extras = readExtras();
 
   async function pay(outcome: "SUCCESS" | "FAILURE") {
     setError("");
     setPending(outcome);
-    const fingerprint = lines.map((line) => `${line.productId}:${line.quantity}`).join(",") + `|${couponCode.toUpperCase()}`;
+    const fingerprint = lines.map((line) => `${line.productId}:${line.quantity}`).join(",")
+      + `|${couponCode.toUpperCase()}|${extras.giftCard.trim().toUpperCase()}|${extras.usePoints ? "points" : ""}|${extras.referral.trim().toUpperCase()}`;
     const stored = window.sessionStorage.getItem("bazaar-checkout");
     const parsed = stored ? JSON.parse(stored) as { key?: string; fingerprint?: string } : {};
     const key = parsed.fingerprint === fingerprint && parsed.key ? parsed.key : crypto.randomUUID();
@@ -35,6 +38,9 @@ export function PaymentView() {
           items: lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
           // Only the code is sent. The order service decides whether it applies and how much it takes off.
           ...(couponCode ? { couponCode } : {}),
+          ...(extras.giftCard.trim() ? { giftCardCode: extras.giftCard.trim() } : {}),
+          ...(extras.usePoints ? { usePoints: true } : {}),
+          ...(extras.referral.trim() ? { referralCode: extras.referral.trim() } : {}),
         }),
       });
       const body = (await response.json()) as { id?: string; error?: string };

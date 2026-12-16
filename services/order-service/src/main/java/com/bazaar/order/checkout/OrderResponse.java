@@ -25,5 +25,10 @@ public record OrderResponse(
         BigDecimal discountTotal,
         String couponCode,
         String fulfillmentStatus,
-        List<FulfillmentView> fulfillments) {
+        List<FulfillmentView> fulfillments,
+        BigDecimal shippingFee,
+        BigDecimal offerDiscount,
+        String giftCardCode,
+        BigDecimal giftCardAmount,
+        Integer pointsRedeemed) {
 }

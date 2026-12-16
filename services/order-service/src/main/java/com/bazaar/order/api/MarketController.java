@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.bazaar.order.checkout.AfterSales;
 import com.bazaar.order.checkout.OrderAccess;
 import com.bazaar.order.market.CouponView;
 import com.bazaar.order.market.Coupons;
@@ -44,14 +45,17 @@ public class MarketController {
     private final Coupons coupons;
     private final Ledger ledger;
     private final Settlements settlements;
+    private final AfterSales afterSales;
     private final Clock clock;
 
     public MarketController(
-            Fulfillments fulfillments, Coupons coupons, Ledger ledger, Settlements settlements, Clock clock) {
+            Fulfillments fulfillments, Coupons coupons, Ledger ledger, Settlements settlements,
+            AfterSales afterSales, Clock clock) {
         this.fulfillments = fulfillments;
         this.coupons = coupons;
         this.ledger = ledger;
         this.settlements = settlements;
+        this.afterSales = afterSales;
         this.clock = clock;
     }
 
@@ -63,6 +67,16 @@ public class MarketController {
         OrderAccess access = seller(jwt);
         return fulfillments.advance(id, access.subject(), access.subject(), request.status(),
                 request.shipmentReference(), request.note(), clock.instant());
+    }
+
+    @PostMapping("/{id}/after-sales/{requestId}")
+    public AfterSales.View decideAfterSale(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID id,
+            @PathVariable UUID requestId,
+            @Valid @RequestBody AfterSaleDecision request) {
+        OrderAccess access = seller(jwt);
+        return afterSales.decide(access.subject(), id, requestId, request.status(), clock.instant());
     }
 
     // ---- coupons ----

@@ -3,6 +3,8 @@ import { Fraunces, Outfit } from "next/font/google";
 import { CartProvider } from "@/components/CartProvider";
 import { ShopProvider } from "@/components/ShopProvider";
 import { BackToTop } from "@/components/BackToTop";
+import { CartReminder } from "@/components/CartReminder";
+import { WishlistWatch } from "@/components/WishlistWatch";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteNav } from "@/components/SiteNav";
@@ -34,9 +36,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <div className={shell.shell}>
               <SiteHeader />
               <SiteNav />
+              <CartReminder />
               <div className={shell.content}>{children}</div>
               <SiteFooter />
               <BackToTop />
+              <WishlistWatch />
             </div>
           </ShopProvider>
         </CartProvider>

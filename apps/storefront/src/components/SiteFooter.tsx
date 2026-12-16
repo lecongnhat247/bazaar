@@ -12,6 +12,9 @@ export function SiteFooter() {
         <div>
           <h2>Shop</h2>
           <Link href="/">Products</Link>
+          <Link href="/flash">Sale</Link>
+          <Link href="/offers">Offers</Link>
+          <Link href="/wishlist">Saved</Link>
           <Link href="/cart">Cart</Link>
           <Link href="/orders">Orders</Link>
         </div>

@@ -26,6 +26,9 @@ import com.bazaar.order.market.FulfillmentView;
 import com.bazaar.order.market.Fulfillments;
 import com.bazaar.order.market.Ledger;
 import com.bazaar.order.market.PricedLine;
+import com.bazaar.order.market.Promotions;
+import com.bazaar.order.market.Promotions.Quote;
+import com.bazaar.order.market.PromotionRules.LineView;
 import com.bazaar.order.outbox.OutboxStore;
 
 @Service
@@ -37,6 +40,7 @@ class OrderTransactions {
     private final Coupons coupons;
     private final Fulfillments fulfillments;
     private final Ledger ledger;
+    private final Promotions promotions;
     private final String orderTopic;
     private final String inventoryCommands;
     private final String paymentCommands;
@@ -48,6 +52,7 @@ class OrderTransactions {
             Coupons coupons,
             Fulfillments fulfillments,
             Ledger ledger,
+            Promotions promotions,
             @Value("${bazaar.order.events-topic}") String orderTopic,
             @Value("${bazaar.order.inventory-commands-topic}") String inventoryCommands,
             @Value("${bazaar.order.payment-commands-topic}") String paymentCommands) {
@@ -57,6 +62,7 @@ class OrderTransactions {
         this.coupons = coupons;
         this.fulfillments = fulfillments;
         this.ledger = ledger;
+        this.promotions = promotions;
         this.orderTopic = orderTopic;
         this.inventoryCommands = inventoryCommands;
         this.paymentCommands = paymentCommands;
@@ -82,21 +88,32 @@ class OrderTransactions {
             List<Line> lines,
             Instant now,
             UUID campaignId,
-            String couponCode) {
+            String couponCode,
+            String giftCardCode,
+            boolean usePoints,
+            String referralCode) {
         UUID id = UUID.randomUUID();
-        // The server prices the coupon; the browser only ever supplies a code.
+        // The server prices the coupon, offers, shipping, points, and gift card. The browser supplies codes and flags.
         Allocation allocation = coupons.apply(couponCode, access.subject(), currency,
                 lines.stream().map(line -> new PricedLine(line.sellerId(), line.lineTotal())).toList(),
                 campaignId != null, now);
-        BigDecimal payable = total.subtract(allocation.total());
+        List<LineView> views = lines.stream()
+                .map(line -> new LineView(line.productId(), com.bazaar.order.market.PromotionRules.cents(line.lineTotal()), line.quantity()))
+                .toList();
+        Quote quote = promotions.quote(views, currency, campaignId != null, allocation.total(), now,
+                access.subject(), giftCardCode, usePoints, referralCode);
+        BigDecimal payable = quote.payable();
         jdbc.update("""
                 INSERT INTO customer_order (
                     id, customer_id, status, currency, total_amount, outcome,
                     idempotency_key, request_hash, payment_state, created_at, updated_at, campaign_id,
-                    discount_total, coupon_code)
-                VALUES (?, ?, 'PENDING_INVENTORY', ?, ?, ?, ?, ?, 'NONE', ?, ?, ?, ?, ?)
+                    discount_total, coupon_code, offer_discount, shipping_fee, gift_card_code, gift_card_amount,
+                    points_redeemed, referral_code)
+                VALUES (?, ?, 'PENDING_INVENTORY', ?, ?, ?, ?, ?, 'NONE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, access.subject(), currency, payable, outcome, key, hash,
-                Timestamp.from(now), Timestamp.from(now), campaignId, allocation.total(), allocation.code());
+                Timestamp.from(now), Timestamp.from(now), campaignId, allocation.total(), allocation.code(),
+                quote.offerDiscount(), quote.shippingFee(), quote.giftCardCode(), quote.giftCardAmount(),
+                quote.pointsRedeemed(), quote.referralCode());
         for (int index = 0; index < lines.size(); index++) {
             Line line = lines.get(index);
             jdbc.update("""
@@ -106,9 +123,10 @@ class OrderTransactions {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, UUID.randomUUID(), id, line.productId(), line.sellerId(), line.sku(), line.name(),
                     line.unitPrice(), line.quantity(), line.lineTotal(), line.reservationId(),
-                    allocation.perLine().get(index));
+                    allocation.perLine().get(index).add(quote.offerPerLine().get(index)));
         }
         coupons.redeem(id, access.subject(), allocation, now);
+        promotions.capture(id, access.subject(), quote, now);
         history(id, "PENDING_INVENTORY", 1, now);
         fact(id, "order.pending-inventory", "PENDING_INVENTORY", now);
         command(inventoryCommands, "inventory.reservation-requested", id.toString(), id,
@@ -202,6 +220,7 @@ class OrderTransactions {
                     items.computeIfAbsent(orderId, ignored -> new ArrayList<>()).add(item(rs));
                 }, ids);
         Map<UUID, Discount> discounts = discounts(rows.stream().map(ListedOrder::id).toList());
+        Map<UUID, Adjustment> adjustments = adjustments(rows.stream().map(ListedOrder::id).toList());
         Map<UUID, List<FulfillmentView>> groups = fulfillments.forOrders(rows.stream().map(ListedOrder::id).toList(), null);
         Map<UUID, List<HistoryResponse>> history = new HashMap<>();
         jdbc.query("""
@@ -231,7 +250,12 @@ class OrderTransactions {
                     discounts.getOrDefault(row.id(), Discount.NONE).total(),
                     discounts.getOrDefault(row.id(), Discount.NONE).code(),
                     Fulfillments.summary(groups.get(row.id())),
-                    groups.getOrDefault(row.id(), List.of())));
+                    groups.getOrDefault(row.id(), List.of()),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).shipping(),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).offer(),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).giftCard(),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).giftAmount(),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).points()));
         }
         return orders;
     }
@@ -527,7 +551,37 @@ class OrderTransactions {
                 discount.total(),
                 discount.code(),
                 Fulfillments.summary(groups),
-                groups);
+                groups,
+                adjustment(row.id()).shipping(),
+                adjustment(row.id()).offer(),
+                adjustment(row.id()).giftCard(),
+                adjustment(row.id()).giftAmount(),
+                adjustment(row.id()).points());
+    }
+
+    private Adjustment adjustment(UUID id) {
+        return adjustments(List.of(id)).getOrDefault(id, Adjustment.NONE);
+    }
+
+    private Map<UUID, Adjustment> adjustments(List<UUID> ids) {
+        Map<UUID, Adjustment> found = new HashMap<>();
+        if (ids.isEmpty()) {
+            return found;
+        }
+        String marks = String.join(",", ids.stream().map(ignored -> "?").toList());
+        jdbc.query("""
+                SELECT id, offer_discount, shipping_fee, gift_card_code, gift_card_amount, points_redeemed
+                FROM customer_order WHERE id IN (%s)
+                """.formatted(marks), (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.put(
+                        rs.getObject("id", UUID.class),
+                        new Adjustment(
+                                rs.getBigDecimal("offer_discount"),
+                                rs.getBigDecimal("shipping_fee"),
+                                rs.getString("gift_card_code"),
+                                rs.getBigDecimal("gift_card_amount"),
+                                rs.getInt("points_redeemed"))),
+                ids.toArray());
+        return found;
     }
 
     private OrderRow required(UUID id) {
@@ -893,10 +947,24 @@ class OrderTransactions {
             case "CONFIRMED" -> {
                 fulfillments.open(orderId, now);
                 ledger.recordSale(orderId, now);
+                awardLoyalty(orderId, now);
             }
-            case "CANCELLED", "FAILED", "PAYMENT_FAILED" -> coupons.release(orderId, now);
+            case "CANCELLED", "FAILED", "PAYMENT_FAILED" -> {
+                coupons.release(orderId, now);
+                promotions.release(orderId, now);
+            }
             default -> {
             }
+        }
+    }
+
+    private void awardLoyalty(UUID orderId, Instant now) {
+        List<Award> rows = jdbc.query("""
+                SELECT customer_id, total_amount, referral_code FROM customer_order WHERE id = ?
+                """, (rs, row) -> new Award(rs.getString("customer_id"), rs.getBigDecimal("total_amount"), rs.getString("referral_code")),
+                orderId);
+        if (!rows.isEmpty()) {
+            promotions.award(orderId, rows.getFirst().customerId(), rows.getFirst().paid(), rows.getFirst().referralCode(), now);
         }
     }
 
@@ -1102,6 +1170,13 @@ class OrderTransactions {
             UUID reservationId,
             String stockState,
             BigDecimal discount) {
+    }
+
+    private record Award(String customerId, BigDecimal paid, String referralCode) {
+    }
+
+    private record Adjustment(BigDecimal offer, BigDecimal shipping, String giftCard, BigDecimal giftAmount, int points) {
+        private static final Adjustment NONE = new Adjustment(BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2), null, BigDecimal.ZERO.setScale(2), 0);
     }
 
     private record ListedOrder(
