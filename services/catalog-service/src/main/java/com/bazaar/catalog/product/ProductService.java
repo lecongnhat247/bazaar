@@ -220,6 +220,11 @@ public class ProductService {
         if (search.minPrice() != null && search.maxPrice() != null && search.minPrice().compareTo(search.maxPrice()) > 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minPrice is invalid");
         }
+        if (search.minRating() != null
+                && (search.minRating().compareTo(BigDecimal.ONE) < 0 || search.minRating().compareTo(new BigDecimal("5")) > 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "minRating is invalid");
+        }
+        brands(search.brands());
         ProductStatus status = visibleStatus(access, search);
         if (status == null && search.status() != null && search.status() != ProductStatus.ACTIVE && !canSeeNonActive(access, search)) {
             return new PageResponse<>(List.of(), search.page(), search.size(), 0, 0);
@@ -267,6 +272,16 @@ public class ProductService {
             }
             if (search.maxPrice() != null) {
                 predicates.add(builder.lessThanOrEqualTo(root.get("price"), search.maxPrice()));
+            }
+            List<String> brands = brands(search.brands());
+            if (!brands.isEmpty()) {
+                predicates.add(builder.lower(root.get("brand")).in(brands));
+            }
+            if (search.minRating() != null) {
+                predicates.add(builder.greaterThanOrEqualTo(root.get("rating"), search.minRating()));
+            }
+            if (search.discounted()) {
+                predicates.add(builder.greaterThan(root.get("compareAtPrice"), root.get("price")));
             }
             if (search.keyword() != null && !search.keyword().isBlank()) {
                 String pattern = "%" + like(search.keyword()) + "%";
@@ -340,6 +355,27 @@ public class ProductService {
     private Category category(UUID id) {
         return categories.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "categoryId is invalid"));
+    }
+
+    private static List<String> brands(List<String> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        if (raw.size() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "brand is invalid");
+        }
+        List<String> names = new ArrayList<>();
+        for (String item : raw) {
+            if (item == null || item.isBlank()) {
+                continue;
+            }
+            String name = item.trim();
+            if (name.length() > 80) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "brand is invalid");
+            }
+            names.add(name.toLowerCase(Locale.ROOT));
+        }
+        return names;
     }
 
     private static void validatePage(ProductSearch search) {

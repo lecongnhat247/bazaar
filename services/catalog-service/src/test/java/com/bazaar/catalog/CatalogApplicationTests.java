@@ -321,6 +321,16 @@ class CatalogApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].kind").value("brand"))
                 .andExpect(jsonPath("$[0].label").value("Northloom"));
+
+        mockMvc.perform(get("/api/v1/products")
+                        .param("brand", "Northloom")
+                        .param("minRating", "4.5")
+                        .param("discounted", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(2));
+
+        mockMvc.perform(get("/api/v1/products").param("minRating", "9"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

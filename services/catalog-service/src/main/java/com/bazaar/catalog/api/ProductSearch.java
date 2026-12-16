@@ -1,6 +1,7 @@
 package com.bazaar.catalog.api;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 import com.bazaar.catalog.product.ProductStatus;
@@ -15,5 +16,8 @@ public record ProductSearch(
         BigDecimal minPrice,
         BigDecimal maxPrice,
         ProductStatus status,
-        boolean mine) {
+        boolean mine,
+        List<String> brands,
+        BigDecimal minRating,
+        boolean discounted) {
 }

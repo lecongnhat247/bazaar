@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/CartProvider";
+import { checkoutLines } from "@/lib/cart";
 import styles from "@/app/shop.module.css";
 
 export function PaymentView() {
@@ -11,13 +12,13 @@ export function PaymentView() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [pending, setPending] = useState<"SUCCESS" | "FAILURE" | null>(null);
-  const [coupon, setCoupon] = useState("");
+  const lines = checkoutLines(cart);
+  const couponCode = cart.coupon.trim();
 
   async function pay(outcome: "SUCCESS" | "FAILURE") {
     setError("");
     setPending(outcome);
-    const couponCode = coupon.trim();
-    const fingerprint = cart.lines.map((line) => `${line.productId}:${line.quantity}`).join(",") + `|${couponCode.toUpperCase()}`;
+    const fingerprint = lines.map((line) => `${line.productId}:${line.quantity}`).join(",") + `|${couponCode.toUpperCase()}`;
     const stored = window.sessionStorage.getItem("bazaar-checkout");
     const parsed = stored ? JSON.parse(stored) as { key?: string; fingerprint?: string } : {};
     const key = parsed.fingerprint === fingerprint && parsed.key ? parsed.key : crypto.randomUUID();
@@ -31,7 +32,7 @@ export function PaymentView() {
         },
         body: JSON.stringify({
           outcome,
-          items: cart.lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
+          items: lines.map((line) => ({ productId: line.productId, quantity: line.quantity })),
           // Only the code is sent. The order service decides whether it applies and how much it takes off.
           ...(couponCode ? { couponCode } : {}),
         }),
@@ -46,7 +47,7 @@ export function PaymentView() {
         setPending(null);
         return;
       }
-      cart.clear();
+      cart.finishCheckout();
       window.sessionStorage.removeItem("bazaar-checkout");
       router.push(`/orders/${body.id}`);
     } catch {
@@ -55,7 +56,7 @@ export function PaymentView() {
     }
   }
 
-  if (cart.lines.length === 0) {
+  if (lines.length === 0) {
     return (
       <section className={styles.page}>
         <h1 className={styles.title}>The cart is empty.</h1>
@@ -76,11 +77,11 @@ export function PaymentView() {
           Coupon code (optional){" "}
           <input
             className={styles.input}
-            value={coupon}
+            value={cart.coupon}
             maxLength={40}
             autoComplete="off"
             aria-label="Coupon code"
-            onChange={(event) => setCoupon(event.target.value)}
+            onChange={(event) => cart.setCoupon(event.target.value)}
           />
         </label>
       </p>

@@ -45,6 +45,20 @@ export async function exchangeCode(code: string, verifier: string, redirectUri: 
   });
 }
 
+export async function passwordLogin(username: string, password: string): Promise<TokenSet> {
+  const fields = {
+    grant_type: "password",
+    client_id: CLIENT_ID,
+    username,
+    password,
+  };
+  try {
+    return await tokenRequest({ ...fields, scope: "openid profile email" });
+  } catch {
+    return tokenRequest({ ...fields, scope: "openid profile" });
+  }
+}
+
 export async function refreshTokens(refreshToken: string): Promise<TokenSet | null> {
   try {
     return await tokenRequest({

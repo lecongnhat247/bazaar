@@ -92,6 +92,9 @@ public class CatalogCache {
         if (search.keyword() != null && !search.keyword().isBlank()) {
             return null;
         }
+        if (search.discounted() || search.minRating() != null || (search.brands() != null && !search.brands().isEmpty())) {
+            return null;
+        }
         String category = search.categoryId() == null ? "all" : search.categoryId().toString();
         return "bazaar:catalog:v1:list:" + category;
     }

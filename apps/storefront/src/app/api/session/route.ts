@@ -12,7 +12,7 @@ export async function GET() {
     const refresh = jar.get("bazaar_refresh")?.value;
     const renewed = refresh ? await refreshTokens(refresh) : null;
     if (!renewed) {
-      return NextResponse.json({ authenticated: false });
+      return NextResponse.json({ authenticated: false, guest: guestCookie(jar.get("bazaar_guest")?.value) });
     }
     access = renewed.access_token;
     jar.set("bazaar_access", access, cookieOptions(renewed.expires_in ?? 300));
@@ -20,5 +20,9 @@ export async function GET() {
       jar.set("bazaar_refresh", renewed.refresh_token, cookieOptions(60 * 30));
     }
   }
-  return NextResponse.json({ authenticated: true, name: displayName(access) ?? "customer" });
+  return NextResponse.json({ authenticated: true, name: displayName(access) ?? "customer", guest: false });
+}
+
+function guestCookie(value: string | undefined): boolean {
+  return Boolean(value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value));
 }

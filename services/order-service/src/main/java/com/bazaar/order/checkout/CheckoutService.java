@@ -42,11 +42,11 @@ public class CheckoutService {
     }
 
     public CheckoutOutcome checkout(
-            Jwt jwt, String idempotencyKey, List<CheckoutItem> items, String outcome, UUID campaignId,
+            Jwt jwt, String guestId, String idempotencyKey, List<CheckoutItem> items, String outcome, UUID campaignId,
             String couponCode) {
         metrics.attempt();
         try {
-            OrderAccess access = access(jwt);
+            OrderAccess access = access(jwt, guestId);
             String key = validKey(idempotencyKey);
             List<CheckoutItem> lines = uniqueItems(items);
             String coupon = Coupons.normalize(couponCode);
@@ -87,12 +87,12 @@ public class CheckoutService {
         }
     }
 
-    public OrderResponse get(Jwt jwt, UUID id) {
-        return transactions.response(transactions.get(access(jwt), id));
+    public OrderResponse get(Jwt jwt, String guestId, UUID id) {
+        return transactions.response(transactions.get(access(jwt, guestId), id));
     }
 
-    public List<OrderResponse> list(Jwt jwt) {
-        return transactions.list(access(jwt));
+    public List<OrderResponse> list(Jwt jwt, String guestId) {
+        return transactions.list(access(jwt, guestId));
     }
 
     public SellerSalesPage sales(Jwt jwt, int page, int size, String status, String query) {
@@ -135,8 +135,8 @@ public class CheckoutService {
         return value.trim();
     }
 
-    public OrderResponse cancel(Jwt jwt, UUID id) {
-        OrderAccess access = access(jwt);
+    public OrderResponse cancel(Jwt jwt, String guestId, UUID id) {
+        OrderAccess access = access(jwt, guestId);
         OrderRow order = transactions.get(access, id);
         return transactions.response(transactions.cancel(order, clock.instant()));
     }
@@ -235,10 +235,21 @@ public class CheckoutService {
     }
 
     private static OrderAccess access(Jwt jwt) {
-        if (jwt.getSubject() == null || jwt.getSubject().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A customer identity is required.");
+        return access(jwt, null);
+    }
+
+    private static OrderAccess access(Jwt jwt, String guestId) {
+        if (jwt != null && jwt.getSubject() != null && !jwt.getSubject().isBlank()) {
+            return OrderAccess.from(jwt);
         }
-        return OrderAccess.from(jwt);
+        if (guestId != null) {
+            try {
+                return new OrderAccess(UUID.fromString(guestId).toString(), Set.of());
+            } catch (IllegalArgumentException exception) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A customer identity is required.");
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A customer identity is required.");
     }
 
     private static String validKey(String key) {

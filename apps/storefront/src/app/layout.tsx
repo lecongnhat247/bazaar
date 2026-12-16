@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import { CartProvider } from "@/components/CartProvider";
 import { ShopProvider } from "@/components/ShopProvider";
+import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteNav } from "@/components/SiteNav";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <SiteNav />
               <div className={shell.content}>{children}</div>
               <SiteFooter />
+              <BackToTop />
             </div>
           </ShopProvider>
         </CartProvider>

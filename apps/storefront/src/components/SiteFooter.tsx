@@ -17,6 +17,7 @@ export function SiteFooter() {
         </div>
         <div>
           <h2>Account</h2>
+          <Link href="/account">Account</Link>
           <Link href="/login">Sign in</Link>
           <a href="/api/auth/logout">Sign out</a>
         </div>

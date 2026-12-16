@@ -36,6 +36,7 @@ export function SiteHeader() {
           <SearchBox query={shop.query} onQuery={shop.setQuery} />
         </div>
         <nav className={styles.tools} aria-label="Account">
+          <Link href="/account">Account</Link>
           <Link href="/cart">Cart{count > 0 ? ` (${count})` : ""}</Link>
           {session.authenticated ? (
             <a href="/api/auth/logout">Sign out{session.name ? ` ${session.name}` : ""}</a>

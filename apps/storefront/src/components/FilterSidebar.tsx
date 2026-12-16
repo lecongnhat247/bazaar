@@ -1,11 +1,29 @@
 "use client";
 
-import { SORTS, type SortId, useShop } from "@/components/ShopProvider";
+import { SORTS, type MinRating, type SortId, useShop } from "@/components/ShopProvider";
+import type { FilterSummary } from "@/components/useShopListing";
+import { stockLabel, type StockLevel } from "@/lib/merchandising";
 import styles from "@/app/shop.module.css";
 
-export function FilterSidebar() {
+const RATINGS: { id: MinRating; label: string }[] = [
+  { id: "", label: "Any" },
+  { id: "4", label: "4 and up" },
+  { id: "3", label: "3 and up" },
+];
+
+const LEVELS: StockLevel[] = ["in", "low", "out"];
+
+export function FilterSidebar({ summary }: { summary: FilterSummary | null }) {
   const shop = useShop();
-  const filtered = shop.query.trim() !== "" || shop.categoryId !== "" || shop.minPrice !== "" || shop.maxPrice !== "" || shop.sortId !== "newest";
+  const active = shop.query.trim() !== ""
+    || shop.categoryId !== ""
+    || shop.minPrice !== ""
+    || shop.maxPrice !== ""
+    || shop.brands.length > 0
+    || shop.minRating !== ""
+    || shop.availability.length > 0
+    || shop.discounted
+    || shop.sortId !== "newest";
 
   return (
     <aside className={styles.sidebar} aria-label="Filters">
@@ -25,6 +43,68 @@ export function FilterSidebar() {
               {category.name}
             </button>
           ))}
+        </div>
+      </div>
+      <div>
+        <p className={styles.kicker}>Brand</p>
+        {summary && summary.brands.length > 0 ? (
+          <div className={styles.sideList}>
+            {summary.brands.map((brand) => (
+              <button
+                key={brand.name}
+                type="button"
+                aria-pressed={shop.brands.some((item) => item.toLowerCase() === brand.name.toLowerCase())}
+                onClick={() => shop.toggleBrand(brand.name)}
+              >
+                <span>{brand.name}</span>
+                <span className={styles.count}>{brand.count}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className={styles.muted}>No brands in this list.</p>
+        )}
+      </div>
+      <div>
+        <p className={styles.kicker}>Rating</p>
+        <div className={styles.sideList}>
+          {RATINGS.map((rating) => (
+            <button
+              key={rating.id || "any"}
+              type="button"
+              aria-pressed={shop.minRating === rating.id}
+              onClick={() => shop.setMinRating(rating.id)}
+            >
+              <span>{rating.label}</span>
+              {summary && rating.id === "4" ? <span className={styles.count}>{summary.rating4}</span> : null}
+              {summary && rating.id === "3" ? <span className={styles.count}>{summary.rating3}</span> : null}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className={styles.kicker}>Availability</p>
+        <div className={styles.sideList}>
+          {LEVELS.map((level) => (
+            <button
+              key={level}
+              type="button"
+              aria-pressed={shop.availability.includes(level)}
+              onClick={() => shop.toggleAvailability(level)}
+            >
+              <span>{stockLabel(level)}</span>
+              {summary?.availability ? <span className={styles.count}>{summary.availability[level]}</span> : null}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p className={styles.kicker}>Discount</p>
+        <div className={styles.sideList}>
+          <button type="button" aria-pressed={shop.discounted} onClick={() => shop.setDiscounted(!shop.discounted)}>
+            <span>On sale</span>
+            {summary ? <span className={styles.count}>{summary.discounted}</span> : null}
+          </button>
         </div>
       </div>
       <div className={styles.sideFields}>
@@ -59,11 +139,9 @@ export function FilterSidebar() {
           ))}
         </select>
       </div>
-      {filtered ? (
-        <button className={styles.buttonQuiet} type="button" onClick={() => shop.reset()}>
-          Clear filters
-        </button>
-      ) : null}
+      <button className={styles.buttonQuiet} type="button" disabled={!active} onClick={() => shop.reset()}>
+        Clear all filters
+      </button>
     </aside>
   );
 }

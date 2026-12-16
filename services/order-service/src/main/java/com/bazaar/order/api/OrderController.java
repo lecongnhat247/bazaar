@@ -36,10 +36,11 @@ public class OrderController {
     @PostMapping("/checkout")
     public ResponseEntity<OrderResponse> checkout(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Guest-Id", required = false) String guestId,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CheckoutRequest request) {
         CheckoutOutcome outcome = checkout.checkout(
-                jwt, idempotencyKey, request.items(), request.outcome(), request.campaignId(), request.couponCode());
+                jwt, guestId, idempotencyKey, request.items(), request.outcome(), request.campaignId(), request.couponCode());
         if (outcome.created()) {
             return ResponseEntity.status(201).body(outcome.order());
         }
@@ -47,8 +48,10 @@ public class OrderController {
     }
 
     @GetMapping
-    public List<OrderResponse> list(@AuthenticationPrincipal Jwt jwt) {
-        return checkout.list(jwt);
+    public List<OrderResponse> list(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Guest-Id", required = false) String guestId) {
+        return checkout.list(jwt, guestId);
     }
 
     @GetMapping("/sales")
@@ -71,12 +74,18 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    public OrderResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return checkout.get(jwt, id);
+    public OrderResponse get(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Guest-Id", required = false) String guestId,
+            @PathVariable UUID id) {
+        return checkout.get(jwt, guestId, id);
     }
 
     @PostMapping("/{id}/cancel")
-    public OrderResponse cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return checkout.cancel(jwt, id);
+    public OrderResponse cancel(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(value = "X-Guest-Id", required = false) String guestId,
+            @PathVariable UUID id) {
+        return checkout.cancel(jwt, guestId, id);
     }
 }

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/lib/pkce.test.ts src/lib/return-path.test.ts src/lib/cart.test.ts src/lib/notifications.test.ts src/lib/recommendations.test.ts src/lib/merchandising.test.ts src/lib/wishlist.test.ts src/lib/search.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/pkce.test.ts src/lib/return-path.test.ts src/lib/cart.test.ts src/lib/notifications.test.ts src/lib/recommendations.test.ts src/lib/merchandising.test.ts src/lib/wishlist.test.ts src/lib/search.test.ts src/lib/shop-query.test.ts src/lib/product-page.test.ts src/lib/account.test.ts"
   },
   "dependencies": {
     "next": "16.4.5",

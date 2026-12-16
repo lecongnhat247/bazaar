@@ -54,6 +54,11 @@ async function call(url: string, init: RequestInit, access: string | undefined):
   const outbound = new Headers(init.headers);
   if (access) {
     outbound.set("Authorization", `Bearer ${access}`);
+  } else if (url.includes("/api/v1/orders")) {
+    const guest = (await cookies()).get("bazaar_guest")?.value;
+    if (guest && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(guest)) {
+      outbound.set("X-Guest-Id", guest);
+    }
   }
   const incoming = await headers();
   const traceparent = incoming.get("traceparent");

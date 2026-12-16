@@ -154,6 +154,20 @@
   text-decoration: underline;
 }
 
+.toTop {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 30;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
 @media (min-width: 800px) {
   .footerInner {
     grid-template-columns: 1.4fr 1fr 1fr;

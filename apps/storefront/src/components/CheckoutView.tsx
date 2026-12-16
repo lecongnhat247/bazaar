@@ -1,25 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useCart } from "@/components/CartProvider";
-import { cartTotal } from "@/lib/cart";
+import { getAddressSnapshot, getServerAddresses, subscribeAddresses } from "@/lib/account";
+import { browserEstimate, checkoutLines } from "@/lib/cart";
 import { money } from "@/lib/money";
 import styles from "@/app/shop.module.css";
 
 export function CheckoutView() {
   const cart = useCart();
+  const addresses = useSyncExternalStore(subscribeAddresses, getAddressSnapshot, getServerAddresses);
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
-  const total = cartTotal(cart.lines);
+  const [guest, setGuest] = useState(false);
+  const lines = checkoutLines(cart);
+  const total = browserEstimate(lines);
+  const address = addresses.find((item) => item.preferred) ?? addresses[0];
 
   useEffect(() => {
     void fetch("/api/session", { cache: "no-store" })
-      .then((response) => response.json() as Promise<{ authenticated: boolean }>)
-      .then((body) => setAuthenticated(body.authenticated))
+      .then((response) => response.json() as Promise<{ authenticated: boolean; guest?: boolean }>)
+      .then((body) => {
+        setAuthenticated(body.authenticated);
+        setGuest(Boolean(body.guest));
+      })
       .catch(() => setAuthenticated(false));
   }, []);
 
-  if (cart.lines.length === 0) {
+  async function continueAsGuest() {
+    const response = await fetch("/api/auth/guest", { method: "POST" });
+    if (response.ok) {
+      setGuest(true);
+    }
+  }
+
+  if (lines.length === 0) {
     return (
       <section className={styles.page}>
         <h1 className={styles.title}>Nothing to check out.</h1>
@@ -33,18 +48,23 @@ export function CheckoutView() {
       <p className={styles.kicker}>Checkout</p>
       <h1 className={styles.title}>Review the cart.</h1>
       <div className={styles.panel}>
-        {cart.lines.map((line) => (
+        {lines.map((line) => (
           <div key={line.productId} className={styles.line}>
             <span>{line.name} × {line.quantity}</span>
             <span>{money(line.unitPrice, line.currency)}</span>
           </div>
         ))}
-        {total ? <p className={styles.muted}>Browser estimate {money(total.amount, total.currency)}. The order total replaces this.</p> : null}
+        {total ? <p className={styles.muted}>Browser estimate {money(total.shown, total.currency)}. Shipping and tax are 0. The order total replaces this{cart.coupon.trim() ? `, after the server checks coupon ${cart.coupon.trim()}` : ""}.</p> : null}
+        {address ? <p className={styles.muted}>Preferred address: {address.recipient}, {address.line1}, {address.city}, {address.country}. Saved in this browser. No carrier is booked.</p> : null}
         {authenticated === null ? <p className={styles.muted}>Checking your session…</p> : null}
         {authenticated === false ? (
-          <a className={styles.button} href="/api/auth/login?return=/checkout">Sign in to continue</a>
+          <div className={styles.chips}>
+            <Link className={styles.button} href="/login?return=/checkout">Sign in</Link>
+            {guest ? null : <button className={styles.buttonQuiet} type="button" onClick={() => void continueAsGuest()}>Continue as guest</button>}
+          </div>
         ) : null}
-        {authenticated ? (
+        {authenticated === false && guest ? <p className={styles.muted}>Guest checkout uses this browser only. The server still prices the order. The total on this page is not sent.</p> : null}
+        {authenticated || guest ? (
           <Link className={styles.button} href="/checkout/payment">Choose a payment result</Link>
         ) : null}
       </div>

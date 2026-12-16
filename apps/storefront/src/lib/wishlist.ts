@@ -9,6 +9,10 @@ export function toggleSaved(ids: string[], productId: string): string[] {
   return ids.includes(productId) ? ids.filter((id) => id !== productId) : [...ids, productId];
 }
 
+export function rememberSaved(ids: string[], productId: string): string[] {
+  return ids.includes(productId) ? ids : [...ids, productId];
+}
+
 export function subscribeWishlist(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -27,7 +31,15 @@ export function getServerWishlist(): string[] {
 }
 
 export function toggleWishlist(productId: string): void {
-  current = toggleSaved(getWishlistSnapshot(), productId);
+  replaceWishlist(toggleSaved(getWishlistSnapshot(), productId));
+}
+
+export function rememberWishlist(productId: string): void {
+  replaceWishlist(rememberSaved(getWishlistSnapshot(), productId));
+}
+
+function replaceWishlist(ids: string[]): void {
+  current = ids;
   hydrated = true;
   writeWishlist(current);
   listeners.forEach((listener) => listener());

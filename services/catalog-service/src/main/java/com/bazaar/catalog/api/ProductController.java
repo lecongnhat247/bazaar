@@ -45,10 +45,14 @@ public class ProductController {
             @RequestParam(required = false) UUID categoryId,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) List<String> brand,
+            @RequestParam(required = false) BigDecimal minRating,
+            @RequestParam(defaultValue = "false") boolean discounted,
             @RequestParam(required = false) ProductStatus status,
             @RequestParam(defaultValue = "false") boolean mine) {
         return products.list(jwt, new ProductSearch(
-                page, size, sort, direction, q, categoryId, minPrice, maxPrice, status, mine));
+                page, size, sort, direction, q, categoryId, minPrice, maxPrice, status, mine,
+                brand == null ? List.of() : brand, minRating, discounted));
     }
 
     @GetMapping("/suggestions")
