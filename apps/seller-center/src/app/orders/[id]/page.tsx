@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -86,6 +87,7 @@ export default function OrderDetailPage() {
       <p className={styles.kicker}>Order</p>
       <h1 className={styles.title}>{order.id}</h1>
       <p className={styles.lede}>Checkout status <strong className={styles.badge}>{order.status}</strong>. Buyer {order.customerId}.</p>
+      <p><Link href={`/messages?customer=${order.customerId}&order=${order.id}${order.items[0] ? `&product=${order.items[0].productId}&productName=${encodeURIComponent(order.items[0].name)}` : ""}`}>Message the buyer</Link></p>
       <p className={styles.note}>
         Your total {money(order.sellerTotal, order.currency)}
         {Number(order.sellerDiscount) > 0 ? `, of which a discount of ${money(order.sellerDiscount, order.currency)} applies to your lines` : ""}.

@@ -77,7 +77,7 @@ Use a new `RUN_ID` for each baseline run. A repeated id replays the same checkou
 
 Redis keeps a 64 MB cache with no disk snapshot. Catalog and the gateway read `REDIS_HOST`. Neither waits for Redis before serving HTTP, and readiness does not include Redis. A restart drops cached pages and rate-limit counters. PostgreSQL remains the catalog source of truth. The notification service can use the same Redis to share socket rooms across instances. Its notices stay in PostgreSQL.
 
-The notification service reads `KAFKA_BROKERS` and does not wait for the broker before serving HTTP. `GET /health/ready` checks `notification_db` only. The browser socket is not proxied by the gateway.
+The notification service reads `KAFKA_BROKERS` and does not wait for the broker before serving HTTP. `GET /health/ready` checks `notification_db` only. The browser socket is not proxied by the gateway. The shop on port 3000 and Seller Center on port 3002 are the allowed socket origins. Seller Center reads `NOTIFICATION_URL` on the server and `NOTIFICATION_PUBLIC_URL` in the browser.
 
 ## Postgres and Keycloak
 

@@ -267,6 +267,8 @@ services:
       API_GATEWAY_URL: http://api-gateway:8080
       KEYCLOAK_PUBLIC_URL: http://localhost:8088
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      NOTIFICATION_URL: http://notification-service:8080
+      NOTIFICATION_PUBLIC_URL: http://localhost:8086
     depends_on:
       api-gateway:
         condition: service_healthy
@@ -331,7 +333,7 @@ services:
       REDIS_PORT: "6379"
       KEYCLOAK_ISSUER: http://localhost:8088/realms/bazaar
       KEYCLOAK_JWKS_URI: http://keycloak:8080/realms/bazaar/protocol/openid-connect/certs
-      CORS_ORIGIN: http://localhost:3000
+      CORS_ORIGIN: http://localhost:3000,http://localhost:3002
     depends_on:
       postgres:
         condition: service_healthy

@@ -43,7 +43,7 @@ export async function fetchService(url: string, init: RequestInit = {}): Promise
       response = await call(url, init, access);
     }
   }
-  const body = await response.text();
+  const body = await response.arrayBuffer();
   return new NextResponse(body, {
     status: response.status,
     headers: { "Content-Type": response.headers.get("content-type") ?? "application/json" },

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useCart } from "@/components/CartProvider";
@@ -14,6 +15,7 @@ import styles from "@/app/shop.module.css";
 
 type Product = {
   id: string;
+  sellerId?: string;
   categoryId?: string;
   name: string;
   description?: string | null;
@@ -235,6 +237,12 @@ export function ProductDetail({ id }: { id: string }) {
               <HeartIcon filled={wished} />
             </button>
           </div>
+          {product.sellerId ? (
+            <p className={styles.muted}>
+              <Link href={`/messages?seller=${product.sellerId}&product=${product.id}&productName=${encodeURIComponent(product.name)}`}>Message the seller</Link>
+              {" "}about this product. The shop stores the conversation. It does not send email.
+            </p>
+          ) : null}
           {notice ? <p className={styles.good}>{notice}</p> : null}
           <p className={styles.muted}>Estimated delivery {arrivalText}. Ships in {HANDLING_BUSINESS_DAYS} business days.</p>
         </div>

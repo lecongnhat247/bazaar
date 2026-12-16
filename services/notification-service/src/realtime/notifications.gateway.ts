@@ -6,6 +6,8 @@ import { Server, Socket } from "socket.io";
 
 import { bearerOrCookie, TokenVerifier } from "../auth/token-verifier";
 import { Notice } from "../events/map-event";
+import { MessageService } from "../messages/message.service";
+import { StatusChange } from "../messages/message.store";
 
 @WebSocketGateway({
   cors: {
@@ -19,7 +21,10 @@ export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection 
   @WebSocketServer()
   server!: Server;
 
-  constructor(private readonly tokens: TokenVerifier) {}
+  constructor(
+    private readonly tokens: TokenVerifier,
+    private readonly messages: MessageService,
+  ) {}
 
   afterInit(server: Server): void {
     const host = process.env.REDIS_HOST;
@@ -47,6 +52,31 @@ export class NotificationsGateway implements OnGatewayInit, OnGatewayConnection 
       return;
     }
     await client.join(room(subject));
+    try {
+      const delivered = await this.messages.deliverPending(subject);
+      for (const change of delivered) {
+        this.emitStatus(change);
+      }
+    } catch (error) {
+      this.log.warn(`Pending messages stayed sent: ${String(error)}`);
+    }
+  }
+
+  async online(subject: string): Promise<boolean> {
+    const sockets = await this.server.in(room(subject)).fetchSockets();
+    return sockets.length > 0;
+  }
+
+  emitMessage(payload: Record<string, unknown> & { customerId: string; sellerId: string }): void {
+    this.server.to(room(payload.customerId)).to(room(payload.sellerId)).emit("message", payload);
+  }
+
+  emitStatus(change: StatusChange): void {
+    this.server.to(room(change.customerId)).to(room(change.sellerId)).emit("message-status", {
+      conversationId: change.conversationId,
+      messageId: change.messageId,
+      status: change.status,
+    });
   }
 
   publish(notice: Notice): void {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -10,6 +11,7 @@ import styles from "@/app/shop.module.css";
 
 type Item = {
   productId: string;
+  sellerId?: string;
   name: string;
   quantity: number;
   unitPrice: number | string;
@@ -436,6 +438,8 @@ export function OrderDetail({ id }: { id: string }) {
               {order.fulfillments.map((group) => (
                 <li key={group.sellerId}>
                   Seller {group.sellerId.slice(0, 8)}: {group.status}{group.shipmentReference ? ` · ${group.shipmentReference}` : ""}
+                  {" "}
+                  <Link href={messageSeller(order.id, group.sellerId, order.items)}>Message this seller</Link>
                   {group.history && group.history.length > 0 ? (
                     <ul>
                       {group.history.map((event) => (
@@ -530,4 +534,14 @@ export function OrderDetail({ id }: { id: string }) {
       </div>
     </section>
   );
+}
+
+function messageSeller(orderId: string, sellerId: string, items: Item[]): string {
+  const item = items.find((entry) => entry.sellerId === sellerId);
+  const params = new URLSearchParams({ seller: sellerId, order: orderId });
+  if (item) {
+    params.set("product", item.productId);
+    params.set("productName", item.name);
+  }
+  return `/messages?${params.toString()}`;
 }

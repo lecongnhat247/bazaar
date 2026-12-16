@@ -115,6 +115,8 @@ A real status change to `SUCCEEDED`, `FAILED`, or `CANCELLED` inserts one `bazaa
 
 The service consumes `bazaar.order.events` and `bazaar.payment.events`. It stores `ORDER_CREATED`, `PAYMENT_SUCCEEDED`, `PAYMENT_FAILED`, `ORDER_CONFIRMED`, and `ORDER_CANCELLED` for the `customerId` in the event. It does not read the order or payment databases. `GET /api/v1/notifications` returns the rows for the verified token subject. The socket joins `customer:{subject}` from that same token. The browser cannot pick a customer id. A disconnect does not delete the rows. Readiness is the database and does not include Kafka or Redis.
 
+The same database stores a customer-seller conversation. Either person can open a thread about an order, a product, or both. Messages are text plus an optional JPEG, PNG, GIF, or WebP of at most 512 KB. `Sent` means the row is stored. `Delivered` means the other person's socket is connected. `Read` means they opened that conversation. The socket emits `message` and `message-status` only to the two participant rooms. Search matches the stored text, names, product, and order id. The service does not send email and does not look up the other databases, so a display name is only the one the sender's own token carried.
+
 ## Recommendation Service
 
 | | |

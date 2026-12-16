@@ -17,6 +17,7 @@ export function SiteFooter() {
           <Link href="/wishlist">Saved</Link>
           <Link href="/cart">Cart</Link>
           <Link href="/orders">Orders</Link>
+          <Link href="/messages">Messages</Link>
         </div>
         <div>
           <h2>Account</h2>
