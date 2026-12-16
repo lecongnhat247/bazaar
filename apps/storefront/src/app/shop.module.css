@@ -74,8 +74,7 @@
   margin: 0.35rem 0.7rem 0.15rem;
 }
 
-.suggestOption,
-.suggestClear {
+.suggestOption {
   display: flex;
   align-items: baseline;
   gap: 0.6rem;
@@ -96,11 +95,6 @@
 
 .suggestKind {
   flex: 0 0 5.2rem;
-}
-
-.suggestClear {
-  color: var(--ink-soft);
-  font-size: 0.85rem;
 }
 
 .hit {
