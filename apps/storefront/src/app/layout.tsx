@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import { CartProvider } from "@/components/CartProvider";
 import { ShopProvider } from "@/components/ShopProvider";
+import { Assistant } from "@/components/Assistant";
 import { BackToTop } from "@/components/BackToTop";
 import { CartReminder } from "@/components/CartReminder";
 import { WishlistWatch } from "@/components/WishlistWatch";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <CartReminder />
               <div className={shell.content}>{children}</div>
               <SiteFooter />
+              <Assistant />
               <BackToTop />
               <WishlistWatch />
             </div>

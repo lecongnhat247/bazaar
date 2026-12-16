@@ -89,8 +89,8 @@ export function SearchBox({ query, onQuery }: { query: string; onQuery: (value: 
           aria-controls={listId}
           aria-activedescendant={show && active >= 0 ? `${listId}-${active}` : undefined}
           value={query}
-          placeholder="Search products"
-          aria-label="Search products"
+          placeholder="Search, or describe a product"
+          aria-label="Search, or describe a product"
           onFocus={() => setOpen(true)}
           onChange={(event) => {
             setOpen(true);

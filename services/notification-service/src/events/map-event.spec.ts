@@ -35,6 +35,33 @@ describe("toNotice", () => {
     expect(notice?.orderId).toBe(ORDER);
   });
 
+  it("maps shipment, delivery, and a refund request", () => {
+    expect(toNotice({
+      eventId: EVENT,
+      eventType: "shipment.created",
+      aggregateId: ORDER,
+      aggregateType: "order",
+      occurredAt: "2026-12-16T08:00:00Z",
+      payload: { customerId: "customer-a", shipmentReference: "SHOP-DEMO-1" },
+    })?.type).toBe("SHIPMENT_CREATED");
+    expect(toNotice({
+      eventId: EVENT,
+      eventType: "order.delivered",
+      aggregateId: ORDER,
+      aggregateType: "order",
+      occurredAt: "2026-12-16T08:00:00Z",
+      payload: { customerId: "customer-a", status: "DELIVERED" },
+    })?.summary).toBe("The order was delivered.");
+    expect(toNotice({
+      eventId: EVENT,
+      eventType: "refund.requested",
+      aggregateId: ORDER,
+      aggregateType: "order",
+      occurredAt: "2026-12-16T08:00:00Z",
+      payload: { customerId: "customer-a", amount: "11.00" },
+    })?.type).toBe("REFUND_REQUESTED");
+  });
+
   it("ignores events that do not name a customer", () => {
     expect(toNotice({
       eventId: EVENT,

@@ -7,11 +7,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import com.bazaar.order.outbox.OutboxStore;
 
 import com.bazaar.order.checkout.DownstreamClient.CatalogProduct;
 import com.bazaar.order.checkout.OrderTransactions.Line;
@@ -23,11 +26,20 @@ public class AfterSales {
     private final JdbcTemplate jdbc;
     private final OrderTransactions transactions;
     private final DownstreamClient downstream;
+    private final OutboxStore outbox;
+    private final String orderTopic;
 
-    public AfterSales(JdbcTemplate jdbc, OrderTransactions transactions, DownstreamClient downstream) {
+    public AfterSales(
+            JdbcTemplate jdbc,
+            OrderTransactions transactions,
+            DownstreamClient downstream,
+            OutboxStore outbox,
+            @Value("${bazaar.order.events-topic:bazaar.order.events}") String orderTopic) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.downstream = downstream;
+        this.outbox = outbox;
+        this.orderTopic = orderTopic;
     }
 
     public record View(
@@ -98,6 +110,18 @@ public class AfterSales {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', ?, ?)
                 """, id, orderId, access.subject(), line.sellerId(), kind, productId, quantity, replacement,
                 refund, cleaned, Timestamp.from(now), Timestamp.from(now));
+        if ("RETURN".equals(kind)) {
+            java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("status", "REQUESTED");
+            payload.put("customerId", access.subject());
+            payload.put("orderId", orderId.toString());
+            payload.put("requestId", id.toString());
+            payload.put("productId", productId.toString());
+            payload.put("quantity", quantity);
+            payload.put("amount", refund.toPlainString());
+            payload.put("currency", order.currency().trim());
+            outbox.add("refund.requested", "order", orderId.toString(), orderId, payload, now, orderTopic);
+        }
         return rows(orderId).stream().filter(row -> row.id().equals(id)).findFirst().orElseThrow();
     }
 

@@ -16,10 +16,12 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPublicKey;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -55,8 +57,11 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import com.bazaar.order.checkout.AfterSales;
 import com.bazaar.order.checkout.CheckoutResilience;
+import com.bazaar.order.checkout.OrderAccess;
 import com.bazaar.order.checkout.SagaCoordinator;
+import com.bazaar.order.market.Fulfillments;
 import com.bazaar.order.messaging.EventEnvelope;
 import com.bazaar.order.messaging.OrderEventConsumer;
 import com.bazaar.order.outbox.OutboxPublisher;
@@ -115,6 +120,12 @@ class OrderApplicationTests {
 
     @Autowired
     private SagaCoordinator saga;
+
+    @Autowired
+    private Fulfillments fulfillments;
+
+    @Autowired
+    private AfterSales afterSales;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -356,6 +367,66 @@ class OrderApplicationTests {
                 Integer.class,
                 id);
         assertThat(dead).isEqualTo(1);
+        UUID eventId = jdbc.queryForObject("SELECT event_id FROM outbox WHERE id = ?", UUID.class, id);
+        assertThat(outboxStore.replay(eventId)).isEqualTo(1);
+        Integer pending = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM outbox WHERE event_id = ? AND status = 'PENDING' AND retry_count = 0",
+                Integer.class,
+                eventId);
+        assertThat(pending).isEqualTo(1);
+        assertThat(outboxStore.replay(eventId)).isZero();
+    }
+
+    @Test
+    void shipmentDeliveryAndRefundAreOrderFacts() {
+        UUID orderId = UUID.randomUUID();
+        UUID lamp = UUID.randomUUID();
+        UUID shirt = UUID.randomUUID();
+        Instant now = Instant.parse("2026-12-16T08:00:00Z");
+        jdbc.update("""
+                INSERT INTO customer_order (
+                    id, customer_id, status, currency, total_amount, outcome,
+                    idempotency_key, request_hash, created_at, updated_at)
+                VALUES (?, 'buyer-events', 'CONFIRMED', 'USD', 30.50, 'SUCCESS', ?, ?, ?, ?)
+                """, orderId, "events-" + orderId, "b".repeat(64), Timestamp.from(now), Timestamp.from(now));
+        jdbc.update("""
+                INSERT INTO order_item (
+                    id, order_id, product_id, seller_id, sku, product_name, unit_price, quantity, line_total)
+                VALUES (?, ?, ?, 'seller-a', 'SKU-A', 'Desk lamp', 11.00, 1, 11.00)
+                """, UUID.randomUUID(), orderId, lamp);
+        jdbc.update("""
+                INSERT INTO order_item (
+                    id, order_id, product_id, seller_id, sku, product_name, unit_price, quantity, line_total)
+                VALUES (?, ?, ?, 'seller-b', 'SKU-B', 'Cotton shirt', 19.50, 1, 19.50)
+                """, UUID.randomUUID(), orderId, shirt);
+        fulfillments.open(orderId, now);
+        fulfillments.advance(orderId, "seller-a", "seller-a", "PACKED", null, null, now);
+        fulfillments.advance(orderId, "seller-a", "seller-a", "SHIPPED", "SHOP-DEMO-1", null, now);
+        fulfillments.advance(orderId, "seller-a", "seller-a", "DELIVERED", null, null, now);
+        assertThat(factCount(orderId, "shipment.created")).isEqualTo(1);
+        assertThat(factCount(orderId, "order.delivered")).isZero();
+        fulfillments.advance(orderId, "seller-b", "seller-b", "PACKED", null, null, now);
+        fulfillments.advance(orderId, "seller-b", "seller-b", "SHIPPED", "SHOP-DEMO-2", null, now);
+        fulfillments.advance(orderId, "seller-b", "seller-b", "DELIVERED", null, null, now);
+        assertThat(factCount(orderId, "shipment.created")).isEqualTo(2);
+        assertThat(factCount(orderId, "order.delivered")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT payload->>'customerId' FROM outbox WHERE aggregate_id = ? AND event_type = 'order.delivered'",
+                String.class, orderId.toString())).isEqualTo("buyer-events");
+        afterSales.request(
+                new OrderAccess("buyer-events", Set.of("CUSTOMER")),
+                orderId, "RETURN", lamp, 1, null, "too big", now);
+        assertThat(factCount(orderId, "refund.requested")).isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                "SELECT payload->>'amount' FROM outbox WHERE aggregate_id = ? AND event_type = 'refund.requested'",
+                String.class, orderId.toString())).isEqualTo("11.00");
+    }
+
+    private int factCount(UUID orderId, String eventType) {
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM outbox WHERE aggregate_id = ? AND event_type = ?",
+                Integer.class, orderId.toString(), eventType);
+        return count == null ? 0 : count;
     }
 
     @Test

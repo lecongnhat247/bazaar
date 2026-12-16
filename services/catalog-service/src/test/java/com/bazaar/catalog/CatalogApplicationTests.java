@@ -171,6 +171,25 @@ class CatalogApplicationTests {
     }
 
     @Test
+    void aDescribedSearchUsesPriceMeaningAndTheImageText() throws Exception {
+        mockMvc.perform(get("/api/v1/products").param("q", "Desk lamp"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].name").value("Desk lamp"));
+
+        mockMvc.perform(get("/api/v1/products").param("q", "canvas bag under $50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].name", org.hamcrest.Matchers.hasItem("Canvas tote")))
+                .andExpect(jsonPath("$.items[*].price", org.hamcrest.Matchers.everyItem(
+                        org.hamcrest.Matchers.lessThanOrEqualTo(50.0))));
+
+        mockMvc.perform(get("/api/v1/products")
+                        .param("q", "Find me a black backpack under $50 suitable for traveling."))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(0));
+    }
+
+    @Test
     void customerSeesActiveProductsAndNotDrafts() throws Exception {
         mockMvc.perform(get("/api/v1/products").with(customer("customer-2")).param("q", "Desk lamp"))
                 .andExpect(status().isOk())

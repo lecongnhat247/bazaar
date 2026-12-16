@@ -6,6 +6,9 @@ const TYPES = {
   "order.payment-failed": "PAYMENT_FAILED",
   "order.confirmed": "ORDER_CONFIRMED",
   "order.cancelled": "ORDER_CANCELLED",
+  "shipment.created": "SHIPMENT_CREATED",
+  "order.delivered": "ORDER_DELIVERED",
+  "refund.requested": "REFUND_REQUESTED",
 } as const;
 
 const SUMMARIES: Record<NoticeType, string> = {
@@ -14,6 +17,9 @@ const SUMMARIES: Record<NoticeType, string> = {
   PAYMENT_FAILED: "The payment did not succeed.",
   ORDER_CONFIRMED: "The order is confirmed.",
   ORDER_CANCELLED: "The order was cancelled.",
+  SHIPMENT_CREATED: "A shipment reference was saved.",
+  ORDER_DELIVERED: "The order was delivered.",
+  REFUND_REQUESTED: "A refund was requested.",
 };
 
 export type NoticeType = (typeof TYPES)[keyof typeof TYPES];

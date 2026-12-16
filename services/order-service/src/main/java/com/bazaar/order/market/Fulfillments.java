@@ -13,11 +13,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import com.bazaar.order.outbox.OutboxStore;
 
 /**
  * Manual/mock fulfillment, one group per (order, seller). A seller can only act on its own
@@ -35,10 +38,18 @@ public class Fulfillments {
 
     private final JdbcTemplate jdbc;
     private final Ledger ledger;
+    private final OutboxStore outbox;
+    private final String orderTopic;
 
-    public Fulfillments(JdbcTemplate jdbc, Ledger ledger) {
+    public Fulfillments(
+            JdbcTemplate jdbc,
+            Ledger ledger,
+            OutboxStore outbox,
+            @Value("${bazaar.order.events-topic:bazaar.order.events}") String orderTopic) {
         this.jdbc = jdbc;
         this.ledger = ledger;
+        this.outbox = outbox;
+        this.orderTopic = orderTopic;
     }
 
     /** Creates a PENDING group per seller when an order confirms. Idempotent. */
@@ -107,6 +118,17 @@ public class Fulfillments {
                 now);
         if ("CANCELLED".equals(target)) {
             ledger.reverseGroup(orderId, sellerId, "Seller cancelled fulfillment: " + cleanNote, actor, now);
+        }
+        if ("SHIPPED".equals(target)) {
+            Map<String, Object> payload = orderPayload(orderId, "SHIPPED");
+            payload.put("sellerId", sellerId);
+            payload.put("fulfillmentId", row.id().toString());
+            payload.put("shipmentReference", reference);
+            publish(orderId, "shipment.created", payload, now);
+        }
+        if ("DELIVERED".equals(target)
+                && "DELIVERED".equals(summary(forOrders(List.of(orderId), null).getOrDefault(orderId, List.of())))) {
+            publish(orderId, "order.delivered", orderPayload(orderId, "DELIVERED"), now);
         }
         return view(row.id());
     }
@@ -208,6 +230,24 @@ public class Fulfillments {
                                 rs.getTimestamp("created_at").toInstant())),
                 ids.toArray());
         return events;
+    }
+
+    private Map<String, Object> orderPayload(UUID orderId, String status) {
+        return jdbc.queryForObject("""
+                SELECT customer_id, currency, total_amount FROM customer_order WHERE id = ?
+                """, (rs, row) -> {
+            Map<String, Object> payload = new java.util.LinkedHashMap<>();
+            payload.put("status", status);
+            payload.put("customerId", rs.getString("customer_id"));
+            payload.put("currency", rs.getString("currency").trim());
+            payload.put("total", rs.getBigDecimal("total_amount").toPlainString());
+            payload.put("orderId", orderId.toString());
+            return payload;
+        }, orderId);
+    }
+
+    private void publish(UUID orderId, String eventType, Map<String, Object> payload, Instant now) {
+        outbox.add(eventType, "order", orderId.toString(), orderId, payload, now, orderTopic);
     }
 
     private void event(UUID fulfillmentId, String from, String to, String actor, String note, Instant now) {

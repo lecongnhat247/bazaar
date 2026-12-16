@@ -114,6 +114,23 @@ public class OutboxStore {
         return count == null ? 0 : count;
     }
 
+    /**
+     * Puts one dead publication back on the poller. The event id stays the same, so a consumer
+     * that already stored it will ignore the second copy. A pending or published row is not reset.
+     */
+    public int replay(UUID eventId) {
+        return jdbc.update("""
+                UPDATE outbox
+                SET status = 'PENDING',
+                    retry_count = 0,
+                    claimed_at = NULL,
+                    published_at = NULL,
+                    next_attempt_at = NULL,
+                    last_error = NULL
+                WHERE event_id = ? AND status = 'DEAD'
+                """, eventId);
+    }
+
     public int dead() {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM outbox WHERE status = 'DEAD'",

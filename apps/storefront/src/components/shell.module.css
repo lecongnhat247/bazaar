@@ -35,6 +35,7 @@
   z-index: 40;
   border-bottom: 1px solid var(--line);
   background: rgb(243 238 230 / 92%);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
 
@@ -173,6 +174,92 @@
 
 .footer a:hover {
   text-decoration: underline;
+}
+
+.assistant {
+  position: fixed;
+  left: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 30;
+  width: min(24rem, calc(100vw - 2.5rem));
+}
+
+.assistantToggle,
+.assistantForm button {
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.assistantToggle {
+  padding: 0.7rem 1rem;
+}
+
+.assistantPanel {
+  margin-bottom: 0.6rem;
+  padding: 0.9rem 1rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 1rem;
+  background: var(--card);
+  box-shadow: 0 12px 40px rgb(28 25 21 / 12%);
+}
+
+.assistantNote,
+.assistantLog {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.assistantLog {
+  max-height: 16rem;
+  margin-top: 0.7rem;
+  overflow: auto;
+}
+
+.assistantLog article {
+  margin-top: 0.7rem;
+}
+
+.assistantLog p,
+.assistantLog ul {
+  margin: 0;
+}
+
+.assistantLog ul {
+  padding-left: 1.1rem;
+}
+
+.assistantLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.assistantForm {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+
+.assistantForm input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.assistantForm button {
+  padding: 0.55rem 0.9rem;
 }
 
 .toTop {

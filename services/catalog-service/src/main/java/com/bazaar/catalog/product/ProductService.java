@@ -34,10 +34,15 @@ import com.bazaar.catalog.api.SearchSuggestion;
 import com.bazaar.catalog.category.Category;
 import com.bazaar.catalog.category.CategoryRepository;
 import com.bazaar.catalog.outbox.OutboxStore;
+import com.bazaar.catalog.search.SearchLanguage;
 import com.bazaar.catalog.security.CatalogAccess;
 import com.bazaar.catalog.seller.SellerStatusCheck;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 
 @Service
 public class ProductService {
@@ -233,6 +238,14 @@ public class ProductService {
         if (property == null || !DIRECTIONS.contains(search.direction())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sort is invalid");
         }
+        SearchLanguage.Reading reading = SearchLanguage.read(search.keyword());
+        if (reading.maxPrice() != null) {
+            BigDecimal cap = search.maxPrice() == null ? reading.maxPrice() : search.maxPrice().min(reading.maxPrice());
+            search = new ProductSearch(
+                    search.page(), search.size(), search.sort(), search.direction(), search.keyword(),
+                    search.categoryId(), search.minPrice(), cap, search.status(), search.mine(),
+                    search.brands(), search.minRating(), search.discounted());
+        }
         String listKey = access.staff() ? null : cache.publicListKey(search);
         if (listKey != null) {
             PageResponse<ProductResponse> cached = cache.list(listKey);
@@ -241,7 +254,7 @@ public class ProductService {
             }
         }
         Sort.Direction direction = "asc".equals(search.direction()) ? Sort.Direction.ASC : Sort.Direction.DESC;
-        Page<Product> page = products.findAll(specification(access, search, status), PageRequest.of(
+        Page<Product> page = products.findAll(specification(access, search, status, reading), PageRequest.of(
                 search.page(), search.size(), Sort.by(direction, property)));
         PageResponse<ProductResponse> response = new PageResponse<>(
                 page.getContent().stream().map(ProductResponse::from).toList(),
@@ -255,7 +268,8 @@ public class ProductService {
         return response;
     }
 
-    private Specification<Product> specification(CatalogAccess access, ProductSearch search, ProductStatus status) {
+    private Specification<Product> specification(
+            CatalogAccess access, ProductSearch search, ProductStatus status, SearchLanguage.Reading reading) {
         return (root, query, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (search.mine()) {
@@ -283,17 +297,40 @@ public class ProductService {
             if (search.discounted()) {
                 predicates.add(builder.greaterThan(root.get("compareAtPrice"), root.get("price")));
             }
-            if (search.keyword() != null && !search.keyword().isBlank()) {
-                String pattern = "%" + like(search.keyword()) + "%";
-                predicates.add(builder.or(
-                        builder.like(builder.lower(root.get("name")), pattern, '\\'),
-                        builder.like(builder.lower(builder.coalesce(root.get("description"), "")), pattern, '\\'),
-                        builder.like(builder.lower(root.get("category").get("name")), pattern, '\\'),
-                        builder.like(builder.lower(builder.coalesce(root.get("brand"), "")), pattern, '\\'),
-                        builder.like(builder.lower(builder.coalesce(root.get("attributeText"), "")), pattern, '\\')));
+            if (reading.interpreted()) {
+                for (List<String> group : reading.groups()) {
+                    List<Predicate> choices = new ArrayList<>();
+                    for (String word : group) {
+                        choices.add(matches(root, query, builder, "%" + like(word) + "%"));
+                    }
+                    if (!choices.isEmpty()) {
+                        predicates.add(builder.or(choices.toArray(Predicate[]::new)));
+                    }
+                }
+            } else if (search.keyword() != null && !search.keyword().isBlank()) {
+                predicates.add(matches(root, query, builder, "%" + like(search.keyword()) + "%"));
             }
             return builder.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    private static Predicate matches(Root<Product> root, CriteriaQuery<?> query, CriteriaBuilder builder, String pattern) {
+        List<Predicate> fields = new ArrayList<>();
+        fields.add(builder.like(builder.lower(root.get("name")), pattern, '\\'));
+        fields.add(builder.like(builder.lower(builder.coalesce(root.get("description"), "")), pattern, '\\'));
+        fields.add(builder.like(builder.lower(root.get("category").get("name")), pattern, '\\'));
+        fields.add(builder.like(builder.lower(builder.coalesce(root.get("brand"), "")), pattern, '\\'));
+        fields.add(builder.like(builder.lower(builder.coalesce(root.get("attributeText"), "")), pattern, '\\'));
+        if (query != null) {
+            Subquery<Integer> images = query.subquery(Integer.class);
+            Root<ProductImage> image = images.from(ProductImage.class);
+            images.select(builder.literal(1));
+            images.where(
+                    builder.equal(image.get("product"), root),
+                    builder.like(builder.lower(builder.coalesce(image.get("altText"), "")), pattern, '\\'));
+            fields.add(builder.exists(images));
+        }
+        return builder.or(fields.toArray(Predicate[]::new));
     }
 
     private static ProductStatus visibleStatus(CatalogAccess access, ProductSearch search) {

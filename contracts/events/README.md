@@ -4,7 +4,23 @@ Kafka carries JSON envelopes. A service does not share its Java domain classes w
 
 Catalog, inventory, order, and payment publish the facts below from a local outbox table. The business row and the outbox row commit together. A poller sends the JSON after that commit and marks the row published only after the broker acknowledges it. If the process stops between the acknowledgement and that update, the same `eventId` is sent again. Each service stores `(consumer_name, event_id)` in `processed_events` and skips a duplicate. Delivery is at-least-once. This is not exactly-once. A consumer retries a transient failure with exponential backoff for a few seconds, then copies the message to `bazaar.dlq`. An invalid payload or a business rejection is not retried. An outbox row that still cannot be published after 5 attempts becomes `DEAD` and stays in that service's database.
 
-Checkout is a saga. The HTTP call stores the order and returns `PENDING_INVENTORY`. The order service sends commands. Inventory and payment reply with events. The order changes state only when the reply matches the step it is in.
+Checkout is a saga. The HTTP call stores the order and returns `PENDING_INVENTORY`. The order service sends commands. Inventory and payment reply with events. The order changes state only when the reply matches the step it is in. The three downstream services do not all act on one broadcast. Stock is reserved before payment is requested. Notification stores a notice from the order and payment facts. It does not send email.
+
+The names used in the checkout story map to these wire types:
+
+| Story | Wire `eventType` | When it is written |
+| --- | --- | --- |
+| OrderCreated | `order.pending-inventory` | The order row is inserted. |
+| InventoryReserved | `inventory.reserved` | A hold is taken for the order. |
+| InventoryReleased | `inventory.released` | A hold is released. |
+| PaymentCompleted | `payment.succeeded` | The simulated payment is recorded as succeeded. |
+| PaymentFailed | `payment.failed` | The simulated payment is recorded as failed. The order also writes `order.payment-failed`. |
+| OrderConfirmed | `order.confirmed` | Payment succeeded and the hold was committed. |
+| ShipmentCreated | `shipment.created` | One seller group moves to `SHIPPED`. |
+| OrderDelivered | `order.delivered` | Every remaining seller group is `DELIVERED`. |
+| RefundRequested | `refund.requested` | The customer asks to return units. Accepting it does not move the simulated payment. |
+
+`payment.refund-requested` is a saga command, not RefundRequested. It compensates a payment after checkout fails. `refund.requested` is the customer's return request.
 
 ## Envelope
 
@@ -49,8 +65,9 @@ Commands from the order service:
 
 Produced when the business row changes:
 
-- `order.pending-inventory`, `order.confirmed`, `order.payment-failed`, `order.cancelled`, `order.failed`. Payload: `status`, `currency`, `total`, `customerId`. `order.confirmed` also carries optional `campaignId`, optional `items`, and optional `sellers`. Each item has `productId`, `sellerId`, `productName`, `unitPrice`, `quantity`, `lineTotal`, and `discountAmount`. Older confirmed events may have only `productId` and `quantity`, or no `items` at all. Each seller snapshot has `sellerId`, `gross`, `discount`, `commission`, and optional `rateBps`. The commission is the absolute seller-payable amount from the order ledger. A missing `sellers` array means commission was not published. It does not mean zero.
+- `order.pending-inventory`, `order.confirmed`, `order.payment-failed`, `order.cancelled`, `order.failed`, `shipment.created`, `order.delivered`. Payload: `status`, `currency`, `total`, `customerId`. `shipment.created` also carries `orderId`, `sellerId`, `fulfillmentId`, and `shipmentReference`. `order.delivered` also carries `orderId`. `order.confirmed` also carries optional `campaignId`, optional `items`, and optional `sellers`. Each item has `productId`, `sellerId`, `productName`, `unitPrice`, `quantity`, `lineTotal`, and `discountAmount`. Older confirmed events may have only `productId` and `quantity`, or no `items` at all. Each seller snapshot has `sellerId`, `gross`, `discount`, `commission`, and optional `rateBps`. The commission is the absolute seller-payable amount from the order ledger. A missing `sellers` array means commission was not published. It does not mean zero.
 - `inventory.reservation-failed` and `inventory.commit-failed` when a command cannot be applied.
+- `refund.requested` when a customer asks to return units of a confirmed order. Payload: `status`, `customerId`, `orderId`, `requestId`, `productId`, `quantity`, `amount`, `currency`. An exchange does not emit it. Accepting the request does not emit `payment.refunded`.
 - `payment.refunded` when a successful payment is compensated. Payload includes `customerId`.
 - `inventory.reserved`, `inventory.released`, `inventory.committed`, `inventory.expired`. Payload: `productId`, `quantity`, `status`.
 - `payment.succeeded`, `payment.failed`, `payment.cancelled`. Payload: `orderId`, `customerId`, `amount`, `currency`, `status`.
@@ -91,4 +108,4 @@ Money in a payload is a decimal string. The catalog remains the price authority 
 
 Do not republish a dead letter until the business state has been checked. If `processed_events` already has that `eventId`, the consumer will ignore a second copy. If it does not, republish only the original value to `originalTopic`, with the same key. That preserves the idempotency key.
 
-An outbox row in `DEAD` was never acknowledged by the broker. Read `last_error`, `event_id`, and `correlation_id` before touching it. If the business row still wants that fact, set `status` back to `PENDING`, `retry_count` to 0, and `next_attempt_at` to null for that one `event_id`. Do not insert a second event id for the same fact.
+An outbox row in `DEAD` was never acknowledged by the broker. Read `last_error`, `event_id`, and `correlation_id` before touching it. If the business row still wants that fact, set `status` back to `PENDING`, `retry_count` to 0, and `next_attempt_at` to null for that one `event_id`. The order service does this in `OutboxStore.replay`. The other services use the same statement. Do not insert a second event id for the same fact. Local Kafka retention is one hour, so replay of a published fact comes from the outbox row, not from an old broker log.
