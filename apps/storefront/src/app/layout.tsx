@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import { CartProvider } from "@/components/CartProvider";
+import { ShopProvider } from "@/components/ShopProvider";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SiteNav } from "@/components/SiteNav";
+import shell from "@/components/shell.module.css";
 import "./globals.css";
 
 const display = Fraunces({
@@ -25,8 +29,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en">
       <body className={`${display.variable} ${sans.variable}`}>
         <CartProvider>
-          <SiteHeader />
-          {children}
+          <ShopProvider>
+            <div className={shell.shell}>
+              <SiteHeader />
+              <SiteNav />
+              <div className={shell.content}>{children}</div>
+              <SiteFooter />
+            </div>
+          </ShopProvider>
         </CartProvider>
       </body>
     </html>

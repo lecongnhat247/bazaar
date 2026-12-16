@@ -1,0 +1,161 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.content {
+  flex: 1;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid var(--line);
+  background: rgb(243 238 230 / 92%);
+  backdrop-filter: blur(10px);
+}
+
+.inner,
+.navInner,
+.footerInner {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding-right: 1.25rem;
+  padding-left: 1.25rem;
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.brand {
+  color: inherit;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-decoration: none;
+}
+
+.headerSearch {
+  flex: 1 1 16rem;
+  min-width: min(100%, 14rem);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.1rem;
+}
+
+.tools a {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.tools a:hover,
+.nav a:hover,
+.nav button:hover {
+  color: var(--ink);
+}
+
+.nav {
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+
+.navInner {
+  display: flex;
+  gap: 0.25rem;
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+  overflow-x: auto;
+}
+
+.nav a,
+.nav button {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.92rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav button[aria-pressed="true"],
+.nav a[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.nav button[aria-pressed="true"]:hover,
+.nav a[aria-current="page"]:hover {
+  color: var(--paper);
+}
+
+.footer {
+  margin-top: 2rem;
+  border-top: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.footerInner {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 1.75rem;
+  padding-bottom: 1.75rem;
+}
+
+.footerBrand {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.2rem;
+  letter-spacing: 0.14em;
+}
+
+.footer p {
+  max-width: 24rem;
+  margin: 0.4rem 0 0;
+  color: #e7dfd2;
+  line-height: 1.5;
+}
+
+.footer h2 {
+  margin: 0 0 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e7b8a2;
+}
+
+.footer a {
+  display: block;
+  margin: 0.25rem 0;
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+}
+
+@media (min-width: 800px) {
+  .footerInner {
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+}

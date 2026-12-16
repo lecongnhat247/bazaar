@@ -79,6 +79,7 @@ export function PaymentView() {
             value={coupon}
             maxLength={40}
             autoComplete="off"
+            aria-label="Coupon code"
             onChange={(event) => setCoupon(event.target.value)}
           />
         </label>

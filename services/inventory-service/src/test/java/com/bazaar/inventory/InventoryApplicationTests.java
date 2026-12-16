@@ -166,6 +166,16 @@ class InventoryApplicationTests {
     }
 
     @Test
+    void publicAvailabilityShowsTheLampWithoutAToken() throws Exception {
+        mockMvc.perform(get("/api/v1/inventory/availability")
+                        .param("ids", "8f1c2a10-6b3e-4a1d-9c20-0a0b0c0d1001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].productId").value("8f1c2a10-6b3e-4a1d-9c20-0a0b0c0d1001"))
+                .andExpect(jsonPath("$[0].available").value(10))
+                .andExpect(jsonPath("$[0].reserved").doesNotExist());
+    }
+
+    @Test
     void seededLampHasTenAvailable() throws Exception {
         mockMvc.perform(get("/api/v1/inventory/products/8f1c2a10-6b3e-4a1d-9c20-0a0b0c0d1001").with(customer("customer-seed")))
                 .andExpect(status().isOk())

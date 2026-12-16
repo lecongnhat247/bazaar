@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -61,6 +62,17 @@ public class InventoryService {
     public StockResponse get(Jwt jwt, UUID productId) {
         transactions.expireDue(clock.instant());
         return transactions.get(productId);
+    }
+
+    public List<AvailabilityResponse> availability(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> distinct = ids.stream().distinct().toList();
+        if (distinct.size() > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ids is invalid");
+        }
+        return transactions.availability(distinct);
     }
 
     public ReserveOutcome reserve(Jwt jwt, String idempotencyKey, UUID productId, int quantity) {

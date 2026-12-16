@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useCart } from "@/components/CartProvider";
+import { Rating } from "@/components/ProductCard";
 import { RelatedProducts } from "@/components/Recommendations";
+import { asAmount, discountPercent, stockLabel, stockLevel } from "@/lib/merchandising";
 import { money, priceText } from "@/lib/money";
+import { getServerWishlist, getWishlistSnapshot, subscribeWishlist, toggleWishlist } from "@/lib/wishlist";
 import styles from "@/app/shop.module.css";
 
 type Product = {
@@ -13,6 +17,9 @@ type Product = {
   description?: string | null;
   sku: string;
   price: number | string;
+  compareAtPrice?: number | string | null;
+  rating?: number | string | null;
+  reviewCount?: number;
   currency: string;
   images?: { url: string; altText?: string | null }[];
   attributes?: Record<string, string>;
@@ -41,6 +48,8 @@ export function ProductDetail({ id }: { id: string }) {
   const [quantity, setQuantity] = useState(1);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [notice, setNotice] = useState("");
+  const [available, setAvailable] = useState<number | null>(null);
+  const saved = useSyncExternalStore(subscribeWishlist, getWishlistSnapshot, getServerWishlist);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -63,6 +72,21 @@ export function ProductDetail({ id }: { id: string }) {
         }
         setState("error");
       });
+    return () => controller.abort();
+  }, [id]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch(`/api/inventory/availability?ids=${encodeURIComponent(id)}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          return;
+        }
+        const body = (await response.json()) as { productId?: string; available?: number }[];
+        const row = body.find((item) => item.productId === id);
+        setAvailable(row && Number.isInteger(row.available) ? row.available as number : 0);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
   }, [id]);
 
@@ -94,7 +118,17 @@ export function ProductDetail({ id }: { id: string }) {
           ))}
         </div>
       ) : null}
-      <p className={styles.price}>{money(product.price, product.currency)}</p>
+      <Rating rating={asAmount(product.rating)} reviews={product.reviewCount ?? 0} />
+      {available != null ? <p className={`${styles.stock} ${styles[stockLevel(available)]}`}>{stockLabel(stockLevel(available))}</p> : null}
+      <p className={styles.price}>
+        {discountPercent(product.price, product.compareAtPrice) != null && asAmount(product.compareAtPrice) != null ? (
+          <s className={styles.was}>{money(asAmount(product.compareAtPrice) as number, product.currency)}</s>
+        ) : null}
+        <span>{money(product.price, product.currency)}</span>
+        {discountPercent(product.price, product.compareAtPrice) != null ? (
+          <span className={styles.off}>-{discountPercent(product.price, product.compareAtPrice)}%</span>
+        ) : null}
+      </p>
       <p className={styles.lede}>{product.description || "No description is stored for this product."}</p>
       <AttributeList attributes={product.attributes} />
       <div className={styles.actions}>
@@ -110,8 +144,17 @@ export function ProductDetail({ id }: { id: string }) {
           />
         </label>
         <button
+          className={saved.includes(product.id) ? styles.button : styles.buttonQuiet}
+          type="button"
+          aria-pressed={saved.includes(product.id)}
+          onClick={() => toggleWishlist(product.id)}
+        >
+          {saved.includes(product.id) ? "Saved" : "Save"}
+        </button>
+        <button
           className={styles.button}
           type="button"
+          disabled={available === 0}
           onClick={() => {
             cart.add({
               productId: product.id,

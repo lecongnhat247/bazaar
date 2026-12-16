@@ -44,7 +44,9 @@ export function CheckoutView() {
         {authenticated === false ? (
           <a className={styles.button} href="/api/auth/login?return=/checkout">Sign in to continue</a>
         ) : null}
-        {authenticated ? <Link className={styles.button} href="/checkout/payment">Choose a payment result</Link> : null}
+        {authenticated ? (
+          <Link className={styles.button} href="/checkout/payment">Choose a payment result</Link>
+        ) : null}
       </div>
     </section>
   );

@@ -152,7 +152,7 @@ class CatalogApplicationTests {
     void anonymousSeesActiveProductsOnly() throws Exception {
         mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalItems").value(9));
+                .andExpect(jsonPath("$.totalItems").value(45));
 
         mockMvc.perform(get("/api/v1/categories"))
                 .andExpect(status().isOk())
@@ -177,6 +177,9 @@ class CatalogApplicationTests {
                 .andExpect(jsonPath("$.totalItems").value(1))
                 .andExpect(jsonPath("$.items[0].status").value("ACTIVE"))
                 .andExpect(jsonPath("$.items[0].price").value(25.00))
+                .andExpect(jsonPath("$.items[0].compareAtPrice").value(32.00))
+                .andExpect(jsonPath("$.items[0].rating").value(4.6))
+                .andExpect(jsonPath("$.items[0].reviewCount").value(28))
                 .andExpect(jsonPath("$.items[0].description").value("A small lamp for a desk. The shade tilts, and the weighted base stays put beside a keyboard. It uses a warm bulb and a short cord."))
                 .andExpect(jsonPath("$.items[0].images[0].url").value("/media/desk-lamp.svg"))
                 .andExpect(jsonPath("$.items[0].attributes.color").value("white"))
@@ -309,6 +312,15 @@ class CatalogApplicationTests {
                         .param("minPrice", "50"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(0));
+
+        mockMvc.perform(get("/api/v1/products").param("q", "Northloom"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(6));
+
+        mockMvc.perform(get("/api/v1/products/suggestions").param("q", "North"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].kind").value("brand"))
+                .andExpect(jsonPath("$[0].label").value("Northloom"));
     }
 
     @Test
@@ -419,7 +431,7 @@ class CatalogApplicationTests {
                     .andExpect(jsonPath("$.name").value("Desk lamp"));
             mockMvc.perform(get("/api/v1/products"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.totalItems").value(9));
+                    .andExpect(jsonPath("$.totalItems").value(45));
 
             jdbc.update("UPDATE product SET name = ? WHERE id = ?", "Cached lamp", lampId);
 

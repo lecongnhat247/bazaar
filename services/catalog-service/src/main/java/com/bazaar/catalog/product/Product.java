@@ -52,11 +52,26 @@ public class Product {
     @Column(length = 4000)
     private String description;
 
+    @Column(length = 80)
+    private String brand;
+
+    @Column(name = "attribute_text", insertable = false, updatable = false)
+    private String attributeText;
+
     @Column(nullable = false, unique = true, length = 64)
     private String sku;
 
     @Column(nullable = false, precision = 19, scale = 2)
     private BigDecimal price;
+
+    @Column(name = "compare_at_price", precision = 19, scale = 2)
+    private BigDecimal compareAtPrice;
+
+    @Column(precision = 2, scale = 1)
+    private BigDecimal rating;
+
+    @Column(name = "review_count", nullable = false)
+    private int reviewCount;
 
     @Column(nullable = false, length = 3)
     private String currency;
@@ -138,6 +153,14 @@ public class Product {
         this.description = description;
     }
 
+    public String getBrand() {
+        return brand;
+    }
+
+    public String getAttributeText() {
+        return attributeText;
+    }
+
     public String getSku() {
         return sku;
     }
@@ -152,6 +175,18 @@ public class Product {
 
     public void setPrice(BigDecimal price) {
         this.price = price;
+    }
+
+    public BigDecimal getCompareAtPrice() {
+        return compareAtPrice;
+    }
+
+    public BigDecimal getRating() {
+        return rating;
+    }
+
+    public int getReviewCount() {
+        return reviewCount;
     }
 
     public String getCurrency() {

@@ -75,6 +75,18 @@ public class InventoryTransactions {
         return stock;
     }
 
+    @Transactional(readOnly = true)
+    public List<AvailabilityResponse> availability(List<UUID> ids) {
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        return jdbc.query("""
+                SELECT product_id, available
+                FROM inventory_item
+                WHERE product_id IN (%s)
+                """.formatted(placeholders),
+                (rs, row) -> new AvailabilityResponse(rs.getObject("product_id", UUID.class), rs.getInt("available")),
+                ids.toArray());
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int expireDue(Instant now) {
         List<Held> due = jdbc.query("""

@@ -51,6 +51,11 @@ public class ProductController {
                 page, size, sort, direction, q, categoryId, minPrice, maxPrice, status, mine));
     }
 
+    @GetMapping("/suggestions")
+    public List<SearchSuggestion> suggestions(@RequestParam(required = false) String q) {
+        return products.suggestions(q);
+    }
+
     @GetMapping("/{id}")
     public ProductResponse get(
             @AuthenticationPrincipal Jwt jwt,

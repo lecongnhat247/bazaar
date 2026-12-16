@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -29,6 +30,7 @@ import com.bazaar.catalog.api.PageResponse;
 import com.bazaar.catalog.api.ProductRequest;
 import com.bazaar.catalog.api.ProductResponse;
 import com.bazaar.catalog.api.ProductSearch;
+import com.bazaar.catalog.api.SearchSuggestion;
 import com.bazaar.catalog.category.Category;
 import com.bazaar.catalog.category.CategoryRepository;
 import com.bazaar.catalog.outbox.OutboxStore;
@@ -52,6 +54,7 @@ public class ProductService {
     private final CatalogCache cache;
     private final SellerStatusCheck sellers;
     private final ProductModerationRepository moderation;
+    private final JdbcTemplate jdbc;
 
     public ProductService(
             ProductRepository products,
@@ -59,13 +62,15 @@ public class ProductService {
             OutboxStore outbox,
             CatalogCache cache,
             SellerStatusCheck sellers,
-            ProductModerationRepository moderation) {
+            ProductModerationRepository moderation,
+            JdbcTemplate jdbc) {
         this.products = products;
         this.categories = categories;
         this.outbox = outbox;
         this.cache = cache;
         this.sellers = sellers;
         this.moderation = moderation;
+        this.jdbc = jdbc;
     }
 
     @Transactional
@@ -267,7 +272,10 @@ public class ProductService {
                 String pattern = "%" + like(search.keyword()) + "%";
                 predicates.add(builder.or(
                         builder.like(builder.lower(root.get("name")), pattern, '\\'),
-                        builder.like(builder.lower(builder.coalesce(root.get("description"), "")), pattern, '\\')));
+                        builder.like(builder.lower(builder.coalesce(root.get("description"), "")), pattern, '\\'),
+                        builder.like(builder.lower(root.get("category").get("name")), pattern, '\\'),
+                        builder.like(builder.lower(builder.coalesce(root.get("brand"), "")), pattern, '\\'),
+                        builder.like(builder.lower(builder.coalesce(root.get("attributeText"), "")), pattern, '\\')));
             }
             return builder.and(predicates.toArray(Predicate[]::new));
         };
@@ -388,6 +396,52 @@ public class ProductService {
             images.add(new ProductImage(UUID.randomUUID(), url, blankToNull(request.altText()), i));
         }
         return images;
+    }
+
+    @Transactional(readOnly = true)
+    public List<SearchSuggestion> suggestions(String keyword) {
+        if (keyword == null || keyword.isBlank() || keyword.trim().length() > 80) {
+            return List.of();
+        }
+        String pattern = "%" + like(keyword) + "%";
+        List<SearchSuggestion> suggestions = new ArrayList<>();
+        suggestions.addAll(suggest("product", """
+                SELECT DISTINCT name
+                FROM product
+                WHERE status = 'ACTIVE' AND lower(name) LIKE ? ESCAPE '\\'
+                ORDER BY name
+                LIMIT 5
+                """, pattern));
+        suggestions.addAll(suggest("category", """
+                SELECT DISTINCT category.name
+                FROM category
+                JOIN product ON product.category_id = category.id
+                WHERE product.status = 'ACTIVE' AND lower(category.name) LIKE ? ESCAPE '\\'
+                ORDER BY category.name
+                LIMIT 3
+                """, pattern));
+        suggestions.addAll(suggest("brand", """
+                SELECT DISTINCT brand
+                FROM product
+                WHERE status = 'ACTIVE' AND brand IS NOT NULL AND lower(brand) LIKE ? ESCAPE '\\'
+                ORDER BY brand
+                LIMIT 3
+                """, pattern));
+        suggestions.addAll(suggest("attribute", """
+                SELECT DISTINCT attr.value
+                FROM product
+                CROSS JOIN LATERAL jsonb_each_text(product.attributes) AS attr(key, value)
+                WHERE product.status = 'ACTIVE'
+                  AND length(attr.value) BETWEEN 1 AND 80
+                  AND lower(attr.value) LIKE ? ESCAPE '\\'
+                ORDER BY attr.value
+                LIMIT 4
+                """, pattern));
+        return suggestions;
+    }
+
+    private List<SearchSuggestion> suggest(String kind, String sql, String pattern) {
+        return jdbc.query(sql, (rs, row) -> new SearchSuggestion(kind, rs.getString(1)), pattern);
     }
 
     private static String like(String keyword) {
