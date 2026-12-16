@@ -92,12 +92,23 @@ export function OffersView() {
           <p className={styles.muted}>These apply on their own. A coupon replaces them. A flash-sale price replaces both.</p>
         </article>
         <article className={styles.panel}>
-          <h2>Free shipping threshold</h2>
-          <p>
-            A flat shop fee of {money(shipping?.fee ?? 0, currency)} is added when the merchandise, after the server's discounts, is under {money(shipping?.freeThreshold ?? 0, currency)}.
-            At that amount the fee is 0.
-          </p>
-          <p className={styles.muted}>This is not a carrier quote. Tax stays 0.</p>
+          <h2>Shipping providers and free shipping</h2>
+          {(catalog.providers ?? []).map((provider) => (
+            <p key={provider.code}>
+              <strong>{provider.name}</strong>
+              {" "}
+              {money(provider.fee, provider.currency)}
+              {provider.freeThreshold == null ? ". Pickup has no fee." : ` until the merchandise reaches ${money(provider.freeThreshold, provider.currency)}, then 0.`}
+              {" "}
+              Published window {provider.minDays}–{provider.maxDays} days.
+            </p>
+          ))}
+          {(catalog.providers ?? []).length === 0 ? (
+            <p>
+              A flat shop fee of {money(shipping?.fee ?? 0, currency)} is added when the merchandise, after the server's discounts, is under {money(shipping?.freeThreshold ?? 0, currency)}.
+            </p>
+          ) : null}
+          <p className={styles.muted}>Each seller still ships its own parcel. These rates are published by the shop. No carrier is asked for a quote. Tax stays 0.</p>
         </article>
         <article className={styles.panel}>
           <h2>Gift card</h2>

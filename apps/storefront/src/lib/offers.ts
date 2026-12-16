@@ -1,8 +1,19 @@
+export type ShippingProvider = {
+  code: string;
+  name: string;
+  fee: number | string;
+  freeThreshold?: number | string | null;
+  minDays: number;
+  maxDays: number;
+  currency: string;
+};
+
 export type OfferCatalog = {
   coupons?: CouponCard[];
   offers?: ShopOffer[];
   shipping?: { fee?: number | string; freeThreshold?: number | string; currency?: string };
   giftCards?: { code: string; balance: number | string; currency: string }[];
+  providers?: ShippingProvider[];
 };
 
 export type CouponCard = {
@@ -24,6 +35,47 @@ export type ShopOffer = {
   buyQuantity?: number | null;
   endsAt: string;
 };
+
+const SHIPPING_KEY = "bazaar-shipping";
+const PAYMENT_KEY = "bazaar-payment-method";
+
+export function readProvider(): string {
+  if (typeof window === "undefined") {
+    return "shop-desk";
+  }
+  const value = window.sessionStorage.getItem(SHIPPING_KEY);
+  return value === "local-courier" || value === "pickup" ? value : "shop-desk";
+}
+
+export function writeProvider(code: string): void {
+  window.sessionStorage.setItem(SHIPPING_KEY, code);
+}
+
+export function readPaymentMethod(): string {
+  if (typeof window === "undefined") {
+    return "CARD";
+  }
+  const value = window.sessionStorage.getItem(PAYMENT_KEY);
+  return value === "WALLET" || value === "BANK_TRANSFER" || value === "COD" ? value : "CARD";
+}
+
+export function writePaymentMethod(method: string): void {
+  window.sessionStorage.setItem(PAYMENT_KEY, method);
+}
+
+export function providerFeeCents(provider: ShippingProvider | undefined, merchandiseCents: number): number {
+  if (!provider) {
+    return 0;
+  }
+  const fee = Math.round(Number(provider.fee) * 100);
+  const threshold = provider.freeThreshold == null || provider.freeThreshold === ""
+    ? null
+    : Math.round(Number(provider.freeThreshold) * 100);
+  if (threshold != null && merchandiseCents >= threshold) {
+    return 0;
+  }
+  return fee;
+}
 
 export function shippingCents(merchandiseCents: number, feeCents: number, thresholdCents: number): number {
   if (merchandiseCents <= 0) {

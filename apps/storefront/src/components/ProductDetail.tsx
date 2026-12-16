@@ -245,7 +245,7 @@ export function ProductDetail({ id }: { id: string }) {
           <h2 className={styles.sectionTitle}>Shipping</h2>
           <p className={styles.lede}>
             Packed within 2 business days. Arrival is estimated at 5 to 7 business days after dispatch.
-            Checkout checks the price and the stock again. This shop does not book a carrier or add a live shipping rate.
+            Checkout checks the price and the stock again. Choose Shop desk, Local courier, or Store pickup there. The fee and the delivery window are published by the shop. This shop does not book a carrier.
           </p>
         </section>
         <section className={styles.panel} id="returns">

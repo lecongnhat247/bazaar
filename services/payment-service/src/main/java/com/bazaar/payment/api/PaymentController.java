@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bazaar.payment.pay.CreateOutcome;
 import com.bazaar.payment.pay.PaymentResponse;
 import com.bazaar.payment.pay.PaymentService;
+import com.bazaar.payment.pay.PaymentTransactions;
 import com.bazaar.payment.pay.StaffPaymentPage;
 
 import jakarta.validation.Valid;
@@ -26,9 +27,11 @@ import jakarta.validation.Valid;
 public class PaymentController {
 
     private final PaymentService payments;
+    private final GatewayToken gatewayToken;
 
-    public PaymentController(PaymentService payments) {
+    public PaymentController(PaymentService payments, GatewayToken gatewayToken) {
         this.payments = payments;
+        this.gatewayToken = gatewayToken;
     }
 
     @PostMapping
@@ -36,7 +39,8 @@ public class PaymentController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody CreatePaymentRequest request) {
-        CreateOutcome outcome = payments.create(jwt, idempotencyKey, request.orderId(), request.amount(), request.currency());
+        CreateOutcome outcome = payments.create(
+                jwt, idempotencyKey, request.orderId(), request.amount(), request.currency(), request.method());
         if (outcome.created()) {
             return ResponseEntity.status(201).body(outcome.payment());
         }
@@ -65,6 +69,17 @@ public class PaymentController {
     @PostMapping("/{id}/simulate-failure")
     public PaymentResponse fail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         return payments.fail(jwt, id);
+    }
+
+    @PostMapping("/webhooks")
+    public PaymentTransactions.WebhookResult webhook(
+            @RequestHeader(value = "X-Gateway-Token", required = false) String token,
+            @Valid @RequestBody GatewayWebhookRequest request) {
+        if (!gatewayToken.matches(token)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Gateway token is not valid.");
+        }
+        return payments.webhook(request.eventId(), request.paymentId(), request.status());
     }
 
     @PostMapping("/{id}/cancel")

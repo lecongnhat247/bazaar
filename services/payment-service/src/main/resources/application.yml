@@ -82,6 +82,7 @@ bazaar:
   payment:
     events-topic: ${PAYMENT_EVENTS_TOPIC:bazaar.payment.events}
     commands-topic: ${PAYMENT_COMMANDS_TOPIC:bazaar.payment.commands}
+    gateway-token: ${PAYMENT_GATEWAY_TOKEN:gateway_local}
   security:
     jwt:
       remote: true

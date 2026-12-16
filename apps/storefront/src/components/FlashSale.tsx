@@ -248,7 +248,7 @@ function RoomCopy({ room }: { room: Room }) {
   }
   return (
     <p className={styles.lede}>
-      The server prices this purchase. Postgres locks the product row, then subtracts the unit only when the campaign still has enough left. Redis only counts requests and fails open. It does not grant a unit. A flat shop fee is added when the order is under the free-shipping threshold.
+      The server prices this purchase. Postgres locks the product row, then subtracts the unit only when the campaign still has enough left. Redis only counts requests and fails open. It does not grant a unit. Shipping follows the provider chosen at checkout, and a published threshold can make that fee 0.
     </p>
   );
 }

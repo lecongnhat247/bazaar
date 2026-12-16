@@ -2,6 +2,7 @@ package com.bazaar.order.checkout;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,5 +31,9 @@ public record OrderResponse(
         BigDecimal offerDiscount,
         String giftCardCode,
         BigDecimal giftCardAmount,
-        Integer pointsRedeemed) {
+        Integer pointsRedeemed,
+        String paymentMethod,
+        String shippingProvider,
+        LocalDate deliveryFrom,
+        LocalDate deliveryTo) {
 }

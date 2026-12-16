@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useCart } from "@/components/CartProvider";
 import { browserEstimate, checkoutLines, quantityWithinStock } from "@/lib/cart";
 import { asAmount, discountPercent, stockLabel, stockLevel } from "@/lib/merchandising";
-import { readExtras, shippingCents, writeExtras, type OfferCatalog } from "@/lib/offers";
+import { providerFeeCents, readExtras, readProvider, writeExtras, writeProvider, type OfferCatalog, type ShippingProvider } from "@/lib/offers";
 import { money, priceText } from "@/lib/money";
 import { variantFacts } from "@/lib/product-page";
 import { rememberWishlist } from "@/lib/wishlist";
@@ -259,8 +259,10 @@ export function CartView() {
 }
 
 function CartEstimate({ merchandise, currency }: { merchandise: string; currency: string }) {
-  const [shipping, setShipping] = useState(0);
+  const [providers, setProviders] = useState<ShippingProvider[]>([]);
+  const [provider, setProvider] = useState("shop-desk");
   useEffect(() => {
+    setProvider(readProvider());
     const controller = new AbortController();
     void fetch("/api/offers", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
@@ -268,23 +270,42 @@ function CartEstimate({ merchandise, currency }: { merchandise: string; currency
           return;
         }
         const body = (await response.json()) as OfferCatalog;
-        const fee = Math.round(Number(body.shipping?.fee ?? 0) * 100);
-        const threshold = Math.round(Number(body.shipping?.freeThreshold ?? 0) * 100);
-        setShipping(shippingCents(Math.round(Number(merchandise) * 100), fee, threshold));
+        setProviders(body.providers ?? []);
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [merchandise]);
+  }, []);
+  const chosen = providers.find((item) => item.code === provider) ?? providers[0];
+  const shipping = providerFeeCents(chosen, Math.round(Number(merchandise) * 100));
   const shown = ((Math.round(Number(merchandise) * 100) + shipping) / 100).toFixed(2);
   return (
     <>
+      <label>
+        Shipping
+        <select
+          className={styles.select}
+          aria-label="Shipping provider"
+          value={chosen?.code ?? provider}
+          onChange={(event) => {
+            setProvider(event.target.value);
+            writeProvider(event.target.value);
+          }}
+        >
+          {(providers.length > 0 ? providers : [{ code: "shop-desk", name: "Shop desk", fee: 5, minDays: 2, maxDays: 4, currency }]).map((item) => (
+            <option key={item.code} value={item.code}>{item.name}</option>
+          ))}
+        </select>
+      </label>
       <dl className={styles.summary}>
         <div><dt>Merchandise</dt><dd>{money(merchandise, currency)}</dd></div>
         <div><dt>Shipping estimate</dt><dd>{money((shipping / 100).toFixed(2), currency)}</dd></div>
         <div><dt>Tax</dt><dd>{money("0.00", currency)}</dd></div>
         <div><dt>Browser estimate</dt><dd>{money(shown, currency)}</dd></div>
       </dl>
-      <p className={styles.muted}>The shipping line uses the published flat fee. Coupons, automatic offers, points, and gift cards are priced by the server. Tax is 0. This is not a carrier quote.</p>
+      <p className={styles.muted}>
+        {chosen ? `${chosen.name}: ${chosen.minDays}–${chosen.maxDays} days. ` : ""}
+        The fee is the published rate. It drops to 0 at that provider's free-shipping threshold. The server prices the order again. This is not a carrier quote. Tax is 0.
+      </p>
     </>
   );
 }

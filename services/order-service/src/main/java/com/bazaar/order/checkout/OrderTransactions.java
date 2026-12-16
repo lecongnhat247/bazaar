@@ -3,6 +3,8 @@ package com.bazaar.order.checkout;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -91,7 +93,9 @@ class OrderTransactions {
             String couponCode,
             String giftCardCode,
             boolean usePoints,
-            String referralCode) {
+            String referralCode,
+            String paymentMethod,
+            String shippingProvider) {
         UUID id = UUID.randomUUID();
         // The server prices the coupon, offers, shipping, points, and gift card. The browser supplies codes and flags.
         Allocation allocation = coupons.apply(couponCode, access.subject(), currency,
@@ -101,19 +105,23 @@ class OrderTransactions {
                 .map(line -> new LineView(line.productId(), com.bazaar.order.market.PromotionRules.cents(line.lineTotal()), line.quantity()))
                 .toList();
         Quote quote = promotions.quote(views, currency, campaignId != null, allocation.total(), now,
-                access.subject(), giftCardCode, usePoints, referralCode);
+                access.subject(), giftCardCode, usePoints, referralCode, shippingProvider);
         BigDecimal payable = quote.payable();
+        LocalDate deliveryFrom = LocalDate.ofInstant(now, ZoneOffset.UTC).plusDays(quote.minDays());
+        LocalDate deliveryTo = LocalDate.ofInstant(now, ZoneOffset.UTC).plusDays(quote.maxDays());
+        String method = paymentMethod == null || paymentMethod.isBlank() ? "CARD" : paymentMethod;
         jdbc.update("""
                 INSERT INTO customer_order (
                     id, customer_id, status, currency, total_amount, outcome,
                     idempotency_key, request_hash, payment_state, created_at, updated_at, campaign_id,
                     discount_total, coupon_code, offer_discount, shipping_fee, gift_card_code, gift_card_amount,
-                    points_redeemed, referral_code)
-                VALUES (?, ?, 'PENDING_INVENTORY', ?, ?, ?, ?, ?, 'NONE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    points_redeemed, referral_code, payment_method, shipping_provider, delivery_from, delivery_to)
+                VALUES (?, ?, 'PENDING_INVENTORY', ?, ?, ?, ?, ?, 'NONE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, access.subject(), currency, payable, outcome, key, hash,
                 Timestamp.from(now), Timestamp.from(now), campaignId, allocation.total(), allocation.code(),
                 quote.offerDiscount(), quote.shippingFee(), quote.giftCardCode(), quote.giftCardAmount(),
-                quote.pointsRedeemed(), quote.referralCode());
+                quote.pointsRedeemed(), quote.referralCode(), method, quote.shippingProvider(),
+                java.sql.Date.valueOf(deliveryFrom), java.sql.Date.valueOf(deliveryTo));
         for (int index = 0; index < lines.size(); index++) {
             Line line = lines.get(index);
             jdbc.update("""
@@ -255,7 +263,11 @@ class OrderTransactions {
                     adjustments.getOrDefault(row.id(), Adjustment.NONE).offer(),
                     adjustments.getOrDefault(row.id(), Adjustment.NONE).giftCard(),
                     adjustments.getOrDefault(row.id(), Adjustment.NONE).giftAmount(),
-                    adjustments.getOrDefault(row.id(), Adjustment.NONE).points()));
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).points(),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).paymentMethod(),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).shippingProvider(),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).deliveryFrom(),
+                    adjustments.getOrDefault(row.id(), Adjustment.NONE).deliveryTo()));
         }
         return orders;
     }
@@ -556,7 +568,11 @@ class OrderTransactions {
                 adjustment(row.id()).offer(),
                 adjustment(row.id()).giftCard(),
                 adjustment(row.id()).giftAmount(),
-                adjustment(row.id()).points());
+                adjustment(row.id()).points(),
+                adjustment(row.id()).paymentMethod(),
+                adjustment(row.id()).shippingProvider(),
+                adjustment(row.id()).deliveryFrom(),
+                adjustment(row.id()).deliveryTo());
     }
 
     private Adjustment adjustment(UUID id) {
@@ -570,7 +586,8 @@ class OrderTransactions {
         }
         String marks = String.join(",", ids.stream().map(ignored -> "?").toList());
         jdbc.query("""
-                SELECT id, offer_discount, shipping_fee, gift_card_code, gift_card_amount, points_redeemed
+                SELECT id, offer_discount, shipping_fee, gift_card_code, gift_card_amount, points_redeemed,
+                       payment_method, shipping_provider, delivery_from, delivery_to
                 FROM customer_order WHERE id IN (%s)
                 """.formatted(marks), (org.springframework.jdbc.core.RowCallbackHandler) rs -> found.put(
                         rs.getObject("id", UUID.class),
@@ -579,7 +596,11 @@ class OrderTransactions {
                                 rs.getBigDecimal("shipping_fee"),
                                 rs.getString("gift_card_code"),
                                 rs.getBigDecimal("gift_card_amount"),
-                                rs.getInt("points_redeemed"))),
+                                rs.getInt("points_redeemed"),
+                                rs.getString("payment_method"),
+                                rs.getString("shipping_provider"),
+                                rs.getDate("delivery_from") == null ? null : rs.getDate("delivery_from").toLocalDate(),
+                                rs.getDate("delivery_to") == null ? null : rs.getDate("delivery_to").toLocalDate())),
                 ids.toArray());
         return found;
     }
@@ -836,12 +857,15 @@ class OrderTransactions {
         if (inFlight(order.id().toString(), "payment.requested")) {
             return;
         }
+        String method = jdbc.queryForObject(
+                "SELECT payment_method FROM customer_order WHERE id = ?", String.class, order.id());
         command(paymentCommands, "payment.requested", order.id().toString(), order.id(), java.util.Map.of(
                 "orderId", order.id().toString(),
                 "customerId", order.customerId(),
                 "amount", order.total().toPlainString(),
                 "currency", order.currency(),
-                "outcome", order.outcome()), now);
+                "outcome", order.outcome(),
+                "method", method == null ? "CARD" : method), now);
     }
 
     private void commitReservation(OrderRow order, UUID reservationId, Instant now) {
@@ -1175,8 +1199,19 @@ class OrderTransactions {
     private record Award(String customerId, BigDecimal paid, String referralCode) {
     }
 
-    private record Adjustment(BigDecimal offer, BigDecimal shipping, String giftCard, BigDecimal giftAmount, int points) {
-        private static final Adjustment NONE = new Adjustment(BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2), null, BigDecimal.ZERO.setScale(2), 0);
+    private record Adjustment(
+            BigDecimal offer,
+            BigDecimal shipping,
+            String giftCard,
+            BigDecimal giftAmount,
+            int points,
+            String paymentMethod,
+            String shippingProvider,
+            LocalDate deliveryFrom,
+            LocalDate deliveryTo) {
+        private static final Adjustment NONE = new Adjustment(
+                BigDecimal.ZERO.setScale(2), BigDecimal.ZERO.setScale(2), null, BigDecimal.ZERO.setScale(2), 0,
+                "CARD", "shop-desk", null, null);
     }
 
     private record ListedOrder(

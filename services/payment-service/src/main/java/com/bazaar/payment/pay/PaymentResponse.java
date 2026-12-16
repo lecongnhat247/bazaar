@@ -14,5 +14,6 @@ public record PaymentResponse(
         String status,
         List<AttemptResponse> attempts,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        String method) {
 }

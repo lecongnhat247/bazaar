@@ -72,22 +72,27 @@ public class CommandConsumer {
         BigDecimal amount = new BigDecimal(event.payload().get("amount").asString());
         String currency = event.payload().get("currency").asString();
         String outcome = event.payload().get("outcome").asString();
+        String method = event.payload().hasNonNull("method") ? event.payload().get("method").asString() : "CARD";
+        if (!method.matches("CARD|WALLET|BANK_TRANSFER|COD")) {
+            method = "CARD";
+        }
         String target = "SUCCESS".equals(outcome) ? "SUCCEEDED" : "FAILED";
         String attempt = "SUCCESS".equals(outcome) ? "SIMULATE_SUCCESS" : "SIMULATE_FAILURE";
         PaymentAccess access = new PaymentAccess(customerId, Set.of());
         String key = "p" + orderId.toString().replace("-", "");
         CreateOutcome created;
         try {
-            created = transactions.create(access, key, hash(orderId, amount, currency, customerId), orderId, amount, currency, clock.instant());
+            created = transactions.create(access, key, hash(orderId, amount, currency, customerId), orderId, amount, currency, method, clock.instant());
         } catch (DataIntegrityViolationException conflict) {
             created = new CreateOutcome(transactions.replay(access, key, hash(orderId, amount, currency, customerId)), false);
         }
         PaymentResponse payment = created.payment();
         if (!target.equals(payment.status())) {
-            transactions.change(access, payment.id(), target, attempt, clock.instant());
-            return;
+            payment = transactions.change(access, payment.id(), target, attempt, clock.instant());
+        } else {
+            reply(target.equals("SUCCEEDED") ? "payment.succeeded" : "payment.failed", payment, clock.instant());
         }
-        reply(target.equals("SUCCEEDED") ? "payment.succeeded" : "payment.failed", payment, clock.instant());
+        transactions.noteWebhook(payment.id() + ":" + payment.status(), payment.id(), payment.status(), clock.instant());
     }
 
     private void refund(EventEnvelope event) {

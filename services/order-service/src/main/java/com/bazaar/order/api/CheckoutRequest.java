@@ -19,5 +19,7 @@ public record CheckoutRequest(
         @Size(max = 40) String couponCode,
         @Size(max = 40) String giftCardCode,
         Boolean usePoints,
-        @Size(max = 40) String referralCode) {
+        @Size(max = 40) String referralCode,
+        @Pattern(regexp = "CARD|WALLET|BANK_TRANSFER|COD") String paymentMethod,
+        @Pattern(regexp = "shop-desk|local-courier|pickup") String shippingProvider) {
 }

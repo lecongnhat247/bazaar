@@ -36,6 +36,16 @@ class PromotionRulesTest {
     }
 
     @Test
+    void aHigherProviderKeepsItsFeeUntilItsOwnThreshold() {
+        Priced under = PromotionRules.price(List.of(new LineView(MUG, 1200, 1)), List.of(), false, 0, 800, 7500, false, 0, null);
+        Priced over = PromotionRules.price(List.of(new LineView(MUG, 8000, 1)), List.of(), false, 0, 800, 7500, false, 0, null);
+        Priced pickup = PromotionRules.price(List.of(new LineView(MUG, 1200, 1)), List.of(), false, 0, 0, Long.MAX_VALUE, false, 0, null);
+        assertThat(under.shippingCents()).isEqualTo(800);
+        assertThat(over.shippingCents()).isZero();
+        assertThat(pickup.shippingCents()).isZero();
+    }
+
+    @Test
     void merchandiseAtTheThresholdRemovesTheFlatFee() {
         Priced priced = PromotionRules.price(
                 List.of(new LineView(MUG, 4000, 1)),

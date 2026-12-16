@@ -57,7 +57,22 @@ public class Promotions {
             Instant endsAt) {
     }
 
-    public record Catalog(List<CouponCard> coupons, List<OfferCard> offers, ShippingCard shipping, List<GiftCardView> giftCards) {
+    public record ProviderCard(
+            String code,
+            String name,
+            BigDecimal fee,
+            BigDecimal freeThreshold,
+            int minDays,
+            int maxDays,
+            String currency) {
+    }
+
+    public record Catalog(
+            List<CouponCard> coupons,
+            List<OfferCard> offers,
+            ShippingCard shipping,
+            List<GiftCardView> giftCards,
+            List<ProviderCard> providers) {
     }
 
     public record LoyaltyView(int points, int lifetimePoints, String tier, String referralCode) {
@@ -72,7 +87,10 @@ public class Promotions {
             int pointsRedeemed,
             String referralCode,
             BigDecimal payable,
-            List<BigDecimal> offerPerLine) {
+            List<BigDecimal> offerPerLine,
+            String shippingProvider,
+            int minDays,
+            int maxDays) {
     }
 
     @Transactional(readOnly = true)
@@ -114,7 +132,20 @@ public class Promotions {
                         rs.getTimestamp("ends_at").toInstant()),
                 Timestamp.from(now), Timestamp.from(now));
         ShippingCard shipping = rules.isEmpty() ? new ShippingCard(BigDecimal.ZERO.setScale(2), new BigDecimal("0.01"), "USD") : rules.getFirst();
-        return new Catalog(coupons, offers, shipping, cards);
+        return new Catalog(coupons, offers, shipping, cards, providers());
+    }
+
+    @Transactional(readOnly = true)
+    public ProviderCard provider(String code) {
+        String chosen = code == null || code.isBlank() ? "shop-desk" : code;
+        List<ProviderCard> found = jdbc.query("""
+                SELECT code, name, fee, free_threshold, min_days, max_days, currency
+                FROM shipping_provider WHERE code = ? AND active
+                """, (rs, row) -> provider(rs), chosen);
+        if (found.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Shipping choice is not available.");
+        }
+        return found.getFirst();
     }
 
     @Transactional
@@ -145,11 +176,14 @@ public class Promotions {
             String customerId,
             String giftCardCode,
             boolean usePoints,
-            String referralCode) {
+            String referralCode,
+            String providerCode) {
         List<OfferView> offers = loadOffers(now);
-        ShippingCard shipping = catalog(now).shipping();
-        long fee = currency.equals(shipping.currency()) ? PromotionRules.cents(shipping.fee()) : 0;
-        long threshold = currency.equals(shipping.currency()) ? PromotionRules.cents(shipping.freeThreshold()) : 0;
+        ProviderCard provider = provider(providerCode);
+        long fee = currency.equals(provider.currency()) ? PromotionRules.cents(provider.fee()) : 0;
+        long threshold = provider.freeThreshold() == null || !currency.equals(provider.currency())
+                ? Long.MAX_VALUE
+                : PromotionRules.cents(provider.freeThreshold());
         int balance = pointBalance(customerId, usePoints);
         GiftHold gift = gift(giftCardCode, currency);
         String referral = referral(referralCode, customerId);
@@ -184,7 +218,10 @@ public class Promotions {
                 priced.pointsRedeemed(),
                 referral,
                 PromotionRules.money(priced.payableCents()),
-                perLine);
+                perLine,
+                provider.code(),
+                provider.minDays(),
+                provider.maxDays());
     }
 
     @Transactional
@@ -331,6 +368,24 @@ public class Promotions {
             return null;
         }
         return code;
+    }
+
+    private List<ProviderCard> providers() {
+        return jdbc.query("""
+                SELECT code, name, fee, free_threshold, min_days, max_days, currency
+                FROM shipping_provider WHERE active ORDER BY fee, code
+                """, (rs, row) -> provider(rs));
+    }
+
+    private static ProviderCard provider(ResultSet rs) throws SQLException {
+        return new ProviderCard(
+                rs.getString("code"),
+                rs.getString("name"),
+                rs.getBigDecimal("fee"),
+                rs.getBigDecimal("free_threshold"),
+                rs.getInt("min_days"),
+                rs.getInt("max_days"),
+                rs.getString("currency").trim());
     }
 
     private List<OfferView> loadOffers(Instant now) {

@@ -38,6 +38,10 @@ type Order = {
   discountTotal?: number | string;
   couponCode?: string | null;
   shippingFee?: number | string;
+  paymentMethod?: string;
+  shippingProvider?: string;
+  deliveryFrom?: string | null;
+  deliveryTo?: string | null;
   offerDiscount?: number | string;
   giftCardCode?: string | null;
   giftCardAmount?: number | string;
@@ -60,6 +64,26 @@ type AfterSale = {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function methodName(method: string | undefined) {
+  if (method === "WALLET") return "Digital wallet";
+  if (method === "BANK_TRANSFER") return "Bank transfer";
+  if (method === "COD") return "Cash on delivery";
+  return "Credit or debit card";
+}
+
+function providerName(code: string | undefined) {
+  if (code === "local-courier") return "Local courier";
+  if (code === "pickup") return "Store pickup";
+  return "Shop desk";
+}
+
+function day(value: string | null | undefined) {
+  if (!value) return "";
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
 
 function when(value: string) {
   const date = new Date(value);
@@ -233,6 +257,44 @@ export function OrderDetail({ id }: { id: string }) {
     }
   }
 
+  async function retryPayment() {
+    if (!order) {
+      return;
+    }
+    setError("");
+    setBusy(true);
+    try {
+      for (const item of order.items) {
+        const response = await fetch(`/api/products/${item.productId}`, { cache: "no-store" });
+        if (!response.ok) {
+          setError("A product from this order is no longer in the catalog.");
+          return;
+        }
+        const product = (await response.json()) as {
+          id: string;
+          name: string;
+          price: number | string;
+          currency: string;
+          status?: string;
+        };
+        if (product.status && product.status !== "ACTIVE") {
+          setError(`${product.name} is not available to pay for again.`);
+          return;
+        }
+        cart.add({
+          productId: product.id,
+          name: product.name,
+          unitPrice: Number(product.price).toFixed(2),
+          currency: product.currency,
+          quantity: item.quantity,
+        });
+      }
+      router.push("/checkout/payment");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function requestAfterSale(kind: "RETURN" | "EXCHANGE") {
     if (!order) {
       return;
@@ -331,12 +393,24 @@ export function OrderDetail({ id }: { id: string }) {
             <span>-{money(order.offerDiscount ?? 0, order.currency)}</span>
           </div>
         ) : null}
-        {Number(order.shippingFee) > 0 ? (
-          <div className={styles.line}>
-            <span>Shipping</span>
-            <span>{money(order.shippingFee ?? 0, order.currency)}</span>
-          </div>
-        ) : null}
+        <div className={styles.line}>
+          <span>Shipping · {providerName(order.shippingProvider)}</span>
+          <span>{money(order.shippingFee ?? 0, order.currency)}</span>
+        </div>
+        <p className={styles.muted}>
+          {order.shippingProvider === "pickup"
+            ? "Store pickup has no shipping fee."
+            : Number(order.shippingFee) === 0
+              ? "The recorded fee is 0. Shop desk is free from 40.00 USD and Local courier from 75.00 USD."
+              : "The fee is the published rate for this provider. It is not a carrier quote."}
+          {order.deliveryFrom && order.deliveryTo ? ` Estimated delivery ${day(order.deliveryFrom)} – ${day(order.deliveryTo)}. That window is published by the shop.` : ""}
+        </p>
+        <p className={styles.muted}>
+          Payment method: {methodName(order.paymentMethod)}.
+          {order.paymentMethod === "COD"
+            ? " Cash is due on delivery. The simulated gateway recorded the amount and did not charge a card."
+            : " The local gateway recorded this result. No card network, wallet, or bank was contacted. A repeated webhook with the same event does not charge again."}
+        </p>
         {order.giftCardCode && Number(order.giftCardAmount) > 0 ? (
           <div className={styles.line}>
             <span>Gift card {order.giftCardCode}</span>
@@ -353,8 +427,9 @@ export function OrderDetail({ id }: { id: string }) {
         {order.fulfillments && order.fulfillments.length > 0 ? (
           <>
             <p className={styles.muted}>
-              Delivery: {order.fulfillmentStatus}. Each seller ships its own items.
-              {order.fulfillmentStatus === "PARTIALLY_SHIPPED" ? " Some groups are still open." : ""}
+              Delivery: {order.fulfillmentStatus}.
+              {order.fulfillments.length > 1 ? ` Split shipment: ${order.fulfillments.length} parcels, one for each seller.` : " One seller, one parcel."}
+              {order.fulfillmentStatus === "PARTIALLY_SHIPPED" ? " Some parcels are still open." : ""}
               {" "}The shipment reference is recorded by the seller. This shop does not ask a carrier for a location.
             </p>
             <ul className={styles.history}>
@@ -394,6 +469,12 @@ export function OrderDetail({ id }: { id: string }) {
         ) : null}
         {order.status === "PENDING_INVENTORY" || order.status === "PENDING_PAYMENT" ? (
           <button className={styles.buttonQuiet} type="button" onClick={() => void cancel()}>Cancel order</button>
+        ) : null}
+        {order.status === "PAYMENT_FAILED" ? (
+          <>
+            <p className={styles.muted}>This payment is closed. Retry starts a new checkout at the current catalog price. It does not reuse the failed payment.</p>
+            <button className={styles.button} type="button" disabled={busy} onClick={() => void retryPayment()}>Retry payment</button>
+          </>
         ) : null}
         {order.status === "CONFIRMED" ? (
           <>

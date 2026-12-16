@@ -58,14 +58,16 @@ public class CheckoutService {
 
     public CheckoutOutcome checkout(
             Jwt jwt, String guestId, String idempotencyKey, List<CheckoutItem> items, String outcome, UUID campaignId,
-            String couponCode, String giftCardCode, Boolean usePoints, String referralCode) {
+            String couponCode, String giftCardCode, Boolean usePoints, String referralCode,
+            String paymentMethod, String shippingProvider) {
         metrics.attempt();
         try {
             OrderAccess access = access(jwt, guestId);
             String key = validKey(idempotencyKey);
             List<CheckoutItem> lines = uniqueItems(items);
             String coupon = Coupons.normalize(couponCode);
-            String hash = hash(access.subject(), outcome, campaignId, coupon, lines, giftCardCode, usePoints, referralCode);
+            String hash = hash(access.subject(), outcome, campaignId, coupon, lines, giftCardCode, usePoints, referralCode,
+                    paymentMethod, shippingProvider);
             OrderRow existing = transactions.findByKey(key);
             if (existing != null) {
                 CheckoutOutcome replayed = new CheckoutOutcome(replay(access, existing, hash), false);
@@ -87,7 +89,9 @@ public class CheckoutService {
                         coupon,
                         giftCardCode,
                         Boolean.TRUE.equals(usePoints),
-                        referralCode);
+                        referralCode,
+                        paymentMethod,
+                        shippingProvider);
                 metrics.accepted();
                 return new CheckoutOutcome(transactions.response(created), true);
             } catch (DataIntegrityViolationException conflict) {
@@ -289,7 +293,7 @@ public class CheckoutService {
 
     private static String hash(
             String customer, String outcome, UUID campaignId, String coupon, List<CheckoutItem> items,
-            String giftCardCode, Boolean usePoints, String referralCode) {
+            String giftCardCode, Boolean usePoints, String referralCode, String paymentMethod, String shippingProvider) {
         String body = items.stream()
                 .sorted(Comparator.comparing(CheckoutItem::productId))
                 .map(item -> item.productId() + ":" + item.quantity())
@@ -299,8 +303,10 @@ public class CheckoutService {
         String gift = giftCardCode == null ? "" : giftCardCode.trim().toUpperCase(java.util.Locale.ROOT);
         String referral = referralCode == null ? "" : referralCode.trim().toUpperCase(java.util.Locale.ROOT);
         String points = Boolean.TRUE.equals(usePoints) ? "points" : "";
+        String method = paymentMethod == null || paymentMethod.isBlank() ? "CARD" : paymentMethod;
+        String provider = shippingProvider == null || shippingProvider.isBlank() ? "shop-desk" : shippingProvider;
         return digest(customer + "|" + outcome + "|" + campaign + "|" + (coupon == null ? "" : coupon)
-                + "|" + gift + "|" + points + "|" + referral + "|" + body);
+                + "|" + gift + "|" + points + "|" + referral + "|" + method + "|" + provider + "|" + body);
     }
 
     private static String digest(String source) {

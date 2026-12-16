@@ -54,7 +54,7 @@ export function CheckoutView() {
             <span>{money(line.unitPrice, line.currency)}</span>
           </div>
         ))}
-        {total ? <p className={styles.muted}>Browser merchandise {money(total.shown, total.currency)}. The server prices shipping, coupons, offers, points, and gift cards{cart.coupon.trim() ? `, including coupon ${cart.coupon.trim()}` : ""}. Tax is 0. No carrier is booked.</p> : null}
+        {total ? <p className={styles.muted}>Browser merchandise {money(total.shown, total.currency)}. The server prices the shipping provider, coupons, offers, points, and gift cards{cart.coupon.trim() ? `, including coupon ${cart.coupon.trim()}` : ""}. Tax is 0. No carrier is booked. An order with more than one seller is split into one parcel each.</p> : null}
         {address ? <p className={styles.muted}>Preferred address: {address.recipient}, {address.line1}, {address.city}, {address.country}. Saved in this browser. No carrier is booked.</p> : null}
         {authenticated === null ? <p className={styles.muted}>Checking your session…</p> : null}
         {authenticated === false ? (

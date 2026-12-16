@@ -44,6 +44,7 @@ public class PaymentTransactions {
             UUID orderId,
             BigDecimal amount,
             String currency,
+            String method,
             Instant now) {
         PaymentRow existing = findByKey(key);
         if (existing != null) {
@@ -53,10 +54,10 @@ public class PaymentTransactions {
         jdbc.update("""
                 INSERT INTO payment (
                     id, order_id, payer_id, amount, currency, status,
-                    idempotency_key, request_hash, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?)
+                    idempotency_key, request_hash, created_at, updated_at, method)
+                VALUES (?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?)
                 """, id, orderId, access.subject(), amount, currency, key, hash,
-                Timestamp.from(now), Timestamp.from(now));
+                Timestamp.from(now), Timestamp.from(now), method == null ? "CARD" : method);
         attempt(id, "CREATE", "PENDING", now);
         return new CreateOutcome(load(id), true);
     }
@@ -218,6 +219,7 @@ public class PaymentTransactions {
                         rs.getString("result_status"),
                         rs.getTimestamp("created_at").toInstant()),
                 id);
+        String method = jdbc.queryForObject("SELECT method FROM payment WHERE id = ?", String.class, id);
         return new PaymentResponse(
                 row.id(),
                 row.orderId(),
@@ -227,7 +229,56 @@ public class PaymentTransactions {
                 row.status(),
                 attempts,
                 row.createdAt(),
-                row.updatedAt());
+                row.updatedAt(),
+                method);
+    }
+
+    /** Stores the gateway event. A repeated event id does nothing. */
+    @Transactional
+    public boolean noteWebhook(String eventId, UUID paymentId, String status, Instant now) {
+        int inserted = jdbc.update("""
+                INSERT INTO payment_webhook (event_id, payment_id, status, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT (event_id) DO NOTHING
+                """, eventId, paymentId, status, Timestamp.from(now));
+        return inserted == 1;
+    }
+
+    /**
+     * Applies a gateway callback only while the payment is still pending. A repeated event id
+     * returns the saved result and does not add another attempt.
+     */
+    @Transactional
+    public WebhookResult acceptWebhook(String eventId, UUID paymentId, String status, Instant now) {
+        Integer seen = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM payment_webhook WHERE event_id = ?", Integer.class, eventId);
+        if (seen != null && seen > 0) {
+            return new WebhookResult(required(paymentId).status(), false, true);
+        }
+        PaymentRow current = required(paymentId);
+        GatewayWebhook.Decision decision = GatewayWebhook.decide(current.status(), status, false);
+        boolean applied = false;
+        if (decision == GatewayWebhook.Decision.APPLY) {
+            int changed = jdbc.update("""
+                    UPDATE payment SET status = ?, updated_at = ? WHERE id = ? AND status = 'PENDING'
+                    """, status, Timestamp.from(now), paymentId);
+            if (changed == 1) {
+                attempt(paymentId, "WEBHOOK", status, now);
+                result(status).increment();
+                applied = true;
+                outbox.add(eventType(status), "payment", paymentId.toString(), paymentId, java.util.Map.of(
+                        "orderId", current.orderId().toString(),
+                        "customerId", current.payerId(),
+                        "amount", current.amount().toPlainString(),
+                        "currency", current.currency(),
+                        "status", status), now);
+            }
+        }
+        noteWebhook(eventId, paymentId, status, now);
+        return new WebhookResult(required(paymentId).status(), applied, false);
+    }
+
+    public record WebhookResult(String status, boolean applied, boolean replay) {
     }
 
     private PaymentRow findByKey(String key) {

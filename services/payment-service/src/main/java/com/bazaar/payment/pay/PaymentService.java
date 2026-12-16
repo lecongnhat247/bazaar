@@ -26,13 +26,13 @@ public class PaymentService {
         this.clock = clock;
     }
 
-    public CreateOutcome create(Jwt jwt, String idempotencyKey, UUID orderId, BigDecimal amount, String currency) {
+    public CreateOutcome create(Jwt jwt, String idempotencyKey, UUID orderId, BigDecimal amount, String currency, String method) {
         PaymentAccess access = PaymentAccess.from(jwt);
         String key = validKey(idempotencyKey);
         BigDecimal money = money(amount);
         String hash = hash(orderId, money, currency, access.subject());
         try {
-            return transactions.create(access, key, hash, orderId, money, currency, clock.instant());
+            return transactions.create(access, key, hash, orderId, money, currency, method(method), clock.instant());
         } catch (DataIntegrityViolationException conflict) {
             String message = conflict.getMostSpecificCause().getMessage();
             if (message != null && message.contains("payment_idempotency_key_uq")) {
@@ -70,6 +70,20 @@ public class PaymentService {
 
     public PaymentResponse cancel(Jwt jwt, UUID id) {
         return transactions.change(PaymentAccess.from(jwt), id, "CANCELLED", "CANCEL", clock.instant());
+    }
+
+    public PaymentTransactions.WebhookResult webhook(String eventId, UUID paymentId, String status) {
+        return transactions.acceptWebhook(eventId, paymentId, status, clock.instant());
+    }
+
+    private static String method(String method) {
+        if (method == null || method.isBlank()) {
+            return "CARD";
+        }
+        if (!method.matches("CARD|WALLET|BANK_TRANSFER|COD")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "method is invalid");
+        }
+        return method;
     }
 
     private static String validKey(String key) {

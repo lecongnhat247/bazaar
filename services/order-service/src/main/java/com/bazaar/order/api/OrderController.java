@@ -49,7 +49,8 @@ public class OrderController {
             @Valid @RequestBody CheckoutRequest request) {
         CheckoutOutcome outcome = checkout.checkout(
                 jwt, guestId, idempotencyKey, request.items(), request.outcome(), request.campaignId(), request.couponCode(),
-                request.giftCardCode(), request.usePoints(), request.referralCode());
+                request.giftCardCode(), request.usePoints(), request.referralCode(),
+                request.paymentMethod(), request.shippingProvider());
         if (outcome.created()) {
             return ResponseEntity.status(201).body(outcome.order());
         }
