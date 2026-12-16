@@ -1,6 +1,6 @@
 .frame {
   display: grid;
-  grid-template-columns: 14rem 1fr;
+  grid-template-columns: 15.5rem 1fr;
   min-height: 100vh;
 }
 
@@ -37,8 +37,9 @@
 .signOut {
   color: #f6f1ea;
   text-decoration: none;
-  padding: 0.4rem 0.5rem;
+  padding: 0.35rem 0.5rem;
   border-radius: 0.4rem;
+  font-size: 0.92rem;
 }
 
 .links a[aria-current="page"] {

@@ -14,13 +14,21 @@ type Session = {
 
 const LINKS = [
   ["/", "Dashboard"],
-  ["/store", "Store"],
+  ["/store", "Store profile"],
+  ["/branding", "Branding"],
   ["/products", "Products"],
+  ["/products/variants", "Variants"],
   ["/inventory", "Inventory"],
   ["/orders", "Orders"],
-  ["/earnings", "Earnings"],
-  ["/analytics", "Analytics"],
+  ["/shipping", "Shipping"],
+  ["/analytics", "Sales analytics"],
+  ["/revenue", "Revenue"],
+  ["/commission", "Commission"],
+  ["/payouts", "Payouts"],
+  ["/reviews", "Reviews"],
   ["/promotions", "Promotions"],
+  ["/performance", "Performance"],
+  ["/messages", "Messages"],
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {

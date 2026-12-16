@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import type { StoreProfile } from "@/lib/types";
@@ -101,15 +102,14 @@ export default function StorePage() {
 
   return (
     <main>
-      <p className={styles.kicker}>Store</p>
+      <p className={styles.kicker}>Store profile</p>
       <h1 className={styles.title}>{store ? store.storeName : "Create your store"}</h1>
-      {store ? <p className={styles.lede}>Status <strong className={styles.badge}>{store.status}</strong></p> : (
-        <p className={styles.lede}>A new store stays pending until an administrator approves it.</p>
+      {store ? <p className={styles.lede}>Status <strong className={styles.badge}>{store.status}</strong>. The logo is edited on <Link href="/branding">Branding</Link>.</p> : (
+        <p className={styles.lede}>A new store stays pending until an administrator approves it. The logo can be added on Branding after the store exists.</p>
       )}
       <form className={styles.form} onSubmit={submit}>
         <label>Store name<input value={fields.storeName} onChange={(event) => update("storeName", event.target.value)} maxLength={120} required disabled={locked} /></label>
         <label>Description<textarea value={fields.description} onChange={(event) => update("description", event.target.value)} maxLength={4000} rows={4} disabled={locked} /></label>
-        <label>Logo address<input value={fields.logoUrl} onChange={(event) => update("logoUrl", event.target.value)} placeholder="https://" disabled={locked} /></label>
         <label>Contact email<input value={fields.contactEmail} onChange={(event) => update("contactEmail", event.target.value)} type="email" disabled={locked} /></label>
         <label>Phone<input value={fields.phone} onChange={(event) => update("phone", event.target.value)} maxLength={40} disabled={locked} /></label>
         {error ? <p className={styles.error} role="alert">{error}</p> : null}

@@ -14,6 +14,8 @@ export type Product = {
   sku: string;
   price: string | number;
   currency: string;
+  rating?: string | number | null;
+  reviewCount?: number;
   status: "DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED";
   categoryId: string;
   images: { url: string; altText: string | null }[];
