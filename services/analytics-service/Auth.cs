@@ -8,9 +8,8 @@ namespace Bazaar.Analytics;
 public sealed record Caller(string Subject, IReadOnlySet<string> Roles)
 {
     public bool Admin => Roles.Contains("ADMIN");
-    public bool Operator => Roles.Contains("OPERATOR");
     public bool Seller => Roles.Contains("SELLER");
-    public bool Staff => Admin || Operator;
+    public bool Staff => Admin;
 }
 
 public sealed class AuthError : Exception

@@ -75,7 +75,7 @@ export default function SellerDetailPage() {
                 ))}
               </div>
             </form>
-          ) : <p className={styles.note}>An operator can read this seller. Only an administrator can approve, reject, suspend, or reactivate.</p>}
+          ) : null}
         </>
       ) : null}
     </main>

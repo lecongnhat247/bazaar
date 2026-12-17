@@ -52,7 +52,7 @@ export default function CampaignsPage() {
     <main>
       <p className={styles.kicker}>Promotions</p>
       <h1 className={styles.title}>Campaigns</h1>
-      <p className={styles.lede}>The latest 50 campaigns across sellers. Schedule and cancel follow the existing inventory rules. An operator cannot change one.</p>
+      <p className={styles.lede}>The latest 50 campaigns across sellers. Schedule and cancel follow the existing inventory rules.</p>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {message ? <p className={styles.good}>{message}</p> : null}
       <div className={styles.tableWrap}>

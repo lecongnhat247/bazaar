@@ -44,7 +44,7 @@ The process listens on port 8081 unless `SERVER_PORT` is set. A local run needs 
 | POST | `/api/v1/sellers/{subject}/suspend` | Admin JWT | `ACTIVE` to `SUSPENDED` |
 | POST | `/api/v1/sellers/{subject}/reactivate` | Admin JWT | `SUSPENDED` to `ACTIVE` |
 
-The first `GET /me` inserts the profile. A second call returns the same id. Roles copied from the token are only `CUSTOMER`, `SELLER`, `ADMIN`, and `OPERATOR`. A seller id in a moderation path is the Keycloak subject. The caller cannot moderate their own subject. `OPERATOR` is not an administrator. The imported local seller `11111111-1111-4111-8111-111111111111` is seeded `ACTIVE`.
+The first `GET /me` inserts the profile. A second call returns the same id. Roles copied from the token are only `CUSTOMER`, `SELLER`, and `ADMIN`. A seller id in a moderation path is the Keycloak subject. The caller cannot moderate their own subject. The imported local seller `11111111-1111-4111-8111-111111111111` is seeded `ACTIVE`.
 
 ## Configuration
 

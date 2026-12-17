@@ -90,7 +90,7 @@ export default function ProductDetailPage() {
           </label>
           <button className={styles.button} type="submit">Save status</button>
         </form>
-      ) : <p className={styles.note}>An operator can read this product and its moderation history. Only an administrator can change the status.</p>}
+      ) : null}
       <h2>Moderation history</h2>
       <div className={styles.tableWrap}>
         <table>

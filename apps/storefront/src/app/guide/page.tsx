@@ -13,6 +13,7 @@ const CONTENTS = [
   ["accounts", "Sign in"],
   ["purchase", "A purchase"],
   ["ready", "Ready now"],
+  ["admin", "Admin portal"],
   ["later", "Not yet"],
   ["drawing", "The drawing"],
   ["languages", "Languages"],
@@ -55,7 +56,7 @@ export default function GuidePage() {
           <a className={styles.door} href="http://localhost:3003">
             <span>3003</span>
             <strong>Admin Portal</strong>
-            <p>Approve sellers, coupons, and commission.</p>
+            <p>Approve stores, moderate products, and keep the ledger. Orders and payments are read there.</p>
           </a>
         </div>
       </section>
@@ -91,12 +92,6 @@ export default function GuidePage() {
                 <td>admin_local</td>
                 <td>Admin</td>
                 <td>Admin Portal</td>
-              </tr>
-              <tr>
-                <td>operator</td>
-                <td>operator_local</td>
-                <td>Operator</td>
-                <td>Admin Portal, without the admin changes</td>
               </tr>
             </tbody>
           </table>
@@ -157,13 +152,59 @@ export default function GuidePage() {
               <li>Seller: store profile, logo, products, stock, orders, and promotions.</li>
               <li>Seller: revenue, commission, and payout history from the ledger.</li>
               <li>Seller: shipping status typed by hand, and the customer inbox.</li>
-              <li>Admin: approve or suspend a seller, categories, and product status.</li>
-              <li>Admin: coupons, commission, a mock settlement, and a refund adjustment.</li>
+              <li>Admin: Overview, Marketplace, Finance, and Platform. A seller or product status change needs a reason. Orders and payments stay read-only.</li>
+              <li>Admin: coupons, commission, a mock settlement, and a refund adjustment. Completed ledger rows are not edited. The longer notes are in the Admin portal section.</li>
               <li>Recommendations built from catalog and order events.</li>
               <li>Charts in Grafana. Analytics reports when that extra profile is running.</li>
             </ul>
           </div>
         </div>
+      </section>
+
+      <section id="admin">
+        <h2>Admin portal</h2>
+        <p>
+          The admin portal at <a href="http://localhost:3003">localhost:3003</a> is the third door. It is for the one ADMIN account. A customer or a seller who opens it sees a refusal. The shop and the seller desk are unchanged.
+        </p>
+        <h3>What the desk shows</h3>
+        <ul>
+          <li>Dashboard counts come from the live seller, product, order, payment, and profile lists. Confirmed revenue and the day chart come from analytics. If analytics is off, those two stay blank and the other counts still load. There is no previous-period percentage and no custom date range.</li>
+          <li>Needs a decision links to stores waiting for approval, draft products, and the ledger. Draft is a catalog status, not a separate approval queue.</li>
+          <li>Recent orders and the latest identity audit sit under the chart.</li>
+        </ul>
+        <h3>Marketplace</h3>
+        <ul>
+          <li>Sellers: filter by status, open the store, then approve, reject, suspend, or reopen. Each write needs a reason. The list itself has no text search.</li>
+          <li>Products: search and status filter, then open a product to change status with a reason. No bulk action.</li>
+          <li>Categories: create and rename a flat name and slug. There is no delete, image, order, or visibility flag.</li>
+          <li>Users: profiles that have visited identity, not the Keycloak user directory and not customers only. Disable and reactivate need a reason. The portal cannot change its own account, and it cannot assign roles. Roles stay CUSTOMER, SELLER, and ADMIN in Keycloak.</li>
+          <li>Orders: search and read the order, its items, and its status. The portal does not cancel or refund from this page.</li>
+        </ul>
+        <h3>Finance and platform</h3>
+        <ul>
+          <li>Transactions are the payment list. Search works. Export writes the current page as CSV. Simulate success, failure, and cancel are not on this portal.</li>
+          <li>Ledger holds commission rates, mock settlement, reconciliation, and a refund adjustment. A finished ledger row is not edited.</li>
+          <li>Coupons can be created and disabled. Campaigns are the latest 50 across sellers. Schedule and cancel follow the inventory rules.</li>
+          <li>Audit pages seller decisions and account-status changes. It does not filter by person or date. Product moderation history stays on the product.</li>
+          <li>There is no settings page, no notification center, no system-health page, and no extra admin roles.</li>
+        </ul>
+        <h3>How to do the usual jobs</h3>
+        <ol>
+          <li>Approve a store: Sellers, status Waiting, open the store, approve, and write a reason.</li>
+          <li>Change a product: Products, filter Draft or search, open it, set the status, and write a reason.</li>
+          <li>Suspend a seller: open the store and suspend with a reason. Reactivate the same way.</li>
+          <li>Look at an order: search the order id from the top bar or the Orders page, then open the row. Payment status is on Transactions.</li>
+          <li>Look at a payment: Transactions, open the row. A refund adjustment, when one is allowed, is on the ledger, not by editing the payment.</li>
+          <li>Make a coupon: Coupons, fill the form, save. Disable it from the same list.</li>
+          <li>Read the audit: Audit. Product reasons are on the product page, not in this log.</li>
+        </ol>
+        <h3>Screen sizes and limits</h3>
+        <p>
+          On a wide screen the sidebar stays and can collapse to icons. On a phone the sidebar is the Menu drawer, tables scroll inside their frame, and the page itself should not scroll sideways. The top search only covers orders, products, users, and transactions, because those lists accept a query. Seller search does not.
+        </p>
+        <p>
+          Routes: <code>/</code>, <code>/analytics</code>, <code>/sellers</code>, <code>/products</code>, <code>/categories</code>, <code>/users</code>, <code>/orders</code>, <code>/payments</code>, <code>/finance</code>, <code>/coupons</code>, <code>/campaigns</code>, <code>/audit</code>. The browser calls the portal, and the portal calls the gateway with the admin cookie. Only ADMIN can write. Signing in here replaces the shop cookie on this computer.
+        </p>
       </section>
 
       <section id="later">
@@ -172,7 +213,7 @@ export default function GuidePage() {
           <li>A real card charge, a bank payout, or a refund that leaves this computer.</li>
           <li>A carrier price, a tracking number from a shipper, or a map.</li>
           <li>Email. Notices stay in the shop and on the socket.</li>
-          <li>A new account. The four users above are the whole list.</li>
+          <li>A new account. The three users above are the whole list.</li>
           <li>A second sign-in factor. The password is the only factor.</li>
           <li>Review text. A product can show a rating and a count, not the words a customer wrote.</li>
           <li>A separate SKU per color or size. Variants are fields on the one product.</li>

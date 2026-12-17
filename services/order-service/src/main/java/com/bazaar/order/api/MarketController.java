@@ -35,7 +35,7 @@ import jakarta.validation.Valid;
  * Literal paths win over {@code /{id}}, so these live under the same gateway route as orders.
  *
  * <p>Roles: SELLER acts on its own data only (the seller id always comes from the token),
- * ADMIN writes, OPERATOR reads.
+ * ADMIN reads and writes.
  */
 @RestController
 @RequestMapping("/api/v1/orders")

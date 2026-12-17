@@ -27,12 +27,12 @@ Host port 8089. The gateway route is `/api/v1/analytics/**`. The gateway does no
 
 | Method | Path | Who |
 | --- | --- | --- |
-| GET | `/api/v1/analytics/platform/overview` | ADMIN or OPERATOR |
-| GET | `/api/v1/analytics/platform/sales?grain=day\|week\|month` | ADMIN or OPERATOR |
-| GET | `/api/v1/analytics/platform/reconciliation` | ADMIN or OPERATOR |
-| GET | `/api/v1/analytics/products/performance` | ADMIN or OPERATOR |
-| GET | `/api/v1/analytics/products/categories` | ADMIN or OPERATOR |
-| GET | `/api/v1/analytics/flash-sales/performance` | ADMIN or OPERATOR |
+| GET | `/api/v1/analytics/platform/overview` | ADMIN |
+| GET | `/api/v1/analytics/platform/sales?grain=day\|week\|month` | ADMIN |
+| GET | `/api/v1/analytics/platform/reconciliation` | ADMIN |
+| GET | `/api/v1/analytics/products/performance` | ADMIN |
+| GET | `/api/v1/analytics/products/categories` | ADMIN |
+| GET | `/api/v1/analytics/flash-sales/performance` | ADMIN |
 | GET | `/api/v1/analytics/sellers/me/sales` | the token subject when it has SELLER, or staff |
 | GET | `/api/v1/analytics/sellers/{sellerId}/sales` | that seller, or staff |
 | POST | `/api/v1/analytics/rebuild` | ADMIN |

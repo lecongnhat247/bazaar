@@ -30,9 +30,9 @@ The gateway forwards the `Authorization` header and does not decide whether a to
 
 Phase 1 exposes `GET /actuator/health` and `GET /api/v1/identity/info`. Both stay public.
 
-Phase 2 stores a profile for the Keycloak subject and the application roles `CUSTOMER`, `SELLER`, `ADMIN`, and `OPERATOR`. `GET /api/v1/identity/me` requires a bearer token. Login and password storage stay in Keycloak.
+Phase 2 stores a profile for the Keycloak subject and the application roles `CUSTOMER`, `SELLER`, and `ADMIN`. `GET /api/v1/identity/me` requires a bearer token. Login and password storage stay in Keycloak.
 
-Phase 5 stores one seller profile and one store for a Keycloak subject. The seller starts at `PENDING_APPROVAL`. An administrator approves, rejects, suspends, or reactivates that seller and each decision is written to `seller_audit`. The actor cannot change their own seller status. `OPERATOR` cannot. Catalog and inventory call `GET /api/v1/sellers/me` before the seller writes a product, stock level, or campaign. They do not read `identity_db`. A missing or non-`ACTIVE` seller is refused. If identity does not answer, the write is refused. Checkout and public catalog reads do not call this check. Seller Center reads and edits the signed-in seller's store through these APIs. It cannot name another seller.
+Phase 5 stores one seller profile and one store for a Keycloak subject. The seller starts at `PENDING_APPROVAL`. An administrator approves, rejects, suspends, or reactivates that seller and each decision is written to `seller_audit`. The actor cannot change their own seller status. A customer or seller cannot. Catalog and inventory call `GET /api/v1/sellers/me` before the seller writes a product, stock level, or campaign. They do not read `identity_db`. A missing or non-`ACTIVE` seller is refused. If identity does not answer, the write is refused. Checkout and public catalog reads do not call this check. Seller Center reads and edits the signed-in seller's store through these APIs. It cannot name another seller.
 
 ## Catalog Service
 
@@ -78,15 +78,15 @@ Phase 2 checkout reads the catalog price, reserves stock, stores a `PENDING_PAYM
 
 Checkout returns as soon as the order is stored in `PENDING_INVENTORY`. The order service then sends `inventory.reservation-requested` and, after stock is held, `payment.requested`. Payment success asks inventory to commit. Payment failure, a failed reservation, or a customer cancel releases the hold. If commit keeps failing after a successful payment, the saga asks payment to refund and does not leave that payment as succeeded. A scheduler resends the current command when a step is stuck, and gives up when the step is still stuck after the timeout. Readiness does not include the broker.
 
-Phase 5 M4 adds marketplace workflows to this service. Routes (all under `/api/v1/orders`, SELLER acts on its own data only, ADMIN writes, OPERATOR reads):
+Phase 5 M4 adds marketplace workflows to this service. Routes (all under `/api/v1/orders`, SELLER acts on its own data only, ADMIN reads and writes):
 
 | Route | Who | Purpose |
 | --- | --- | --- |
 | `POST /checkout` with optional `couponCode` | CUSTOMER | The server prices the coupon. |
 | `PATCH /{id}/fulfillment` | SELLER | Pack, ship (needs `shipmentReference`), deliver, or cancel own group. |
-| `GET /coupons`, `POST /coupons`, `PATCH /coupons/{code}` | read: staff; write: ADMIN | Coupon management. |
+| `GET /coupons`, `POST /coupons`, `PATCH /coupons/{code}` | read and write: ADMIN | Coupon management. |
 | `GET /finance/me` | SELLER | Own balances, entries, settlements. |
-| `GET /finance/ledger`, `/finance/reconciliation`, `/finance/commission-rates`, `/finance/settlements` | staff | Audit reads. |
+| `GET /finance/ledger`, `/finance/reconciliation`, `/finance/commission-rates`, `/finance/settlements` | ADMIN | Audit reads. |
 | `POST /finance/commission-rates`, `/finance/settlements` (with `Idempotency-Key`), `/finance/refunds` | ADMIN | Commission, mock settlement, refund adjustment. |
 
 Each order line keeps its seller. A multi-seller order has one fulfillment group per seller. The ledger is append-only and a correction is a reversal entry. Settlement and refund adjustment are mock accounting; no payout provider is called and the customer payment is not refunded. See [ADR-009](../adr/ADR-009-marketplace-ledger-coupons-fulfillment.md).

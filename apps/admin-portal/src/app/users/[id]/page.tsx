@@ -48,7 +48,7 @@ export default function UserDetailPage() {
 
   return (
     <main>
-      <p className={styles.kicker}>Account</p>
+      <p className={styles.kicker}>User</p>
       <h1 className={styles.title}>{user?.displayName || user?.keycloakSubject || "User"}</h1>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {message ? <p className={styles.good}>{message}</p> : null}
@@ -65,7 +65,7 @@ export default function UserDetailPage() {
                 <button className={styles.quiet} type="button" onClick={() => change("ACTIVE")}>Reactivate</button>
               </div>
             </form>
-          ) : <p className={styles.note}>An operator can read this account. Only an administrator can change its status.</p>}
+          ) : null}
         </>
       ) : null}
     </main>

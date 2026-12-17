@@ -35,7 +35,7 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/v1/analytics/platform/overview")).StatusCode);
         var seller = await client.SendAsync(Get("/api/v1/analytics/platform/overview", "seller-1", "SELLER"));
         Assert.Equal(HttpStatusCode.Forbidden, seller.StatusCode);
-        var overview = await client.SendAsync(Get("/api/v1/analytics/platform/overview", "operator", "OPERATOR"));
+        var overview = await client.SendAsync(Get("/api/v1/analytics/platform/overview", "admin", "ADMIN"));
         Assert.Equal(HttpStatusCode.OK, overview.StatusCode);
         var body = JsonDocument.Parse(await overview.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(0, body.GetProperty("totalOrders").GetInt32());
@@ -62,7 +62,7 @@ public class ApiTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task OnlyAnAdministratorCanRebuild()
     {
         var client = _factory.CreateClient();
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Post("/api/v1/analytics/rebuild", "operator", "OPERATOR"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(Post("/api/v1/analytics/rebuild", "seller-1", "SELLER"))).StatusCode);
         var rebuilt = await client.SendAsync(Post("/api/v1/analytics/rebuild", "admin", "ADMIN"));
         Assert.Equal(HttpStatusCode.OK, rebuilt.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(Get("/api/v1/analytics/platform/sales?grain=hour", "admin", "ADMIN"))).StatusCode);

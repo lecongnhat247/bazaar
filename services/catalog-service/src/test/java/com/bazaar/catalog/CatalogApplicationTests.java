@@ -615,7 +615,7 @@ class CatalogApplicationTests {
     }
 
     @Test
-    void adminModerationRequiresAReasonAndAnOperatorCannotWrite() throws Exception {
+    void adminModerationRequiresAReasonAndACustomerCannotWrite() throws Exception {
         MvcResult created = mockMvc.perform(post("/api/v1/products")
                         .with(seller("seller-moderation"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -625,7 +625,7 @@ class CatalogApplicationTests {
         String id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
 
         mockMvc.perform(patch("/api/v1/products/" + id + "/status")
-                        .with(token("operator-moderation", "OPERATOR"))
+                        .with(token("customer-moderation", "CUSTOMER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"INACTIVE\",\"reason\":\"review\"}"))
                 .andExpect(status().isForbidden());
@@ -640,7 +640,7 @@ class CatalogApplicationTests {
                         .content("{\"status\":\"INACTIVE\",\"reason\":\"not ready\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INACTIVE"));
-        mockMvc.perform(get("/api/v1/products/" + id + "/moderation").with(token("operator-moderation", "OPERATOR")))
+        mockMvc.perform(get("/api/v1/products/" + id + "/moderation").with(token("admin-moderation", "ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].reason").value("not ready"))
                 .andExpect(jsonPath("$[0].resultStatus").value("INACTIVE"));
@@ -648,7 +648,7 @@ class CatalogApplicationTests {
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/v1/categories")
-                        .with(token("operator-moderation", "OPERATOR"))
+                        .with(token("customer-moderation", "CUSTOMER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Staff only\"}"))
                 .andExpect(status().isForbidden());

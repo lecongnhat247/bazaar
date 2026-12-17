@@ -193,7 +193,7 @@ class IdentityApplicationTests {
     }
 
     @Test
-    void operatorCannotApproveAndSellerCannotApproveAnotherSeller() throws Exception {
+    void aCustomerCannotApproveAndASellerCannotApproveAnotherSeller() throws Exception {
         mockMvc.perform(post("/api/v1/sellers/me")
                         .with(seller("seller-other"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -201,7 +201,7 @@ class IdentityApplicationTests {
                 .andExpect(status().isCreated());
 
         mockMvc.perform(post("/api/v1/sellers/seller-other/approve")
-                        .with(role("operator-1", "OPERATOR"))
+                        .with(customer("customer-approve"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"ops\"}"))
                 .andExpect(status().isForbidden());
@@ -319,7 +319,7 @@ class IdentityApplicationTests {
     }
 
     @Test
-    void staffCanReadUsersButOnlyAnAdminCanChangeAnotherAccount() throws Exception {
+    void anAdminCanReadUsersAndChangeAnotherAccount() throws Exception {
         mockMvc.perform(get("/api/v1/identity/me").with(customer("customer-staff")))
                 .andExpect(status().isOk());
         MvcResult admin = mockMvc.perform(get("/api/v1/identity/me").with(role("admin-staff", "ADMIN")))
@@ -329,14 +329,14 @@ class IdentityApplicationTests {
 
         mockMvc.perform(get("/api/v1/identity/users").with(customer("customer-staff")))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/identity/users").with(role("operator-staff", "OPERATOR")))
+        mockMvc.perform(get("/api/v1/identity/users").with(role("admin-staff", "ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
-        mockMvc.perform(get("/api/v1/identity/audit").with(role("operator-staff", "OPERATOR")))
+        mockMvc.perform(get("/api/v1/identity/audit").with(role("admin-staff", "ADMIN")))
                 .andExpect(status().isOk());
 
         mockMvc.perform(patch("/api/v1/identity/users/" + adminId + "/status")
-                        .with(role("operator-staff", "OPERATOR"))
+                        .with(customer("customer-staff"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"DISABLED\",\"reason\":\"no\"}"))
                 .andExpect(status().isForbidden());
@@ -356,7 +356,7 @@ class IdentityApplicationTests {
                         .content("{\"status\":\"DISABLED\",\"reason\":\"review\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DISABLED"));
-        mockMvc.perform(get("/api/v1/identity/audit").with(role("operator-staff", "OPERATOR")))
+        mockMvc.perform(get("/api/v1/identity/audit").with(role("admin-staff", "ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].action").value("ACCOUNT_STATUS"))
                 .andExpect(jsonPath("$.items[0].reason").value("review"));

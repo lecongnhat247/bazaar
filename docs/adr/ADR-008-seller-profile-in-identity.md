@@ -13,7 +13,7 @@ Catalog and inventory must not read `identity_db`. Checkout, reservation, and pa
 
 - The identity service owns `seller_profile`, `store_profile`, and `seller_audit` in `identity_db`.
 - One seller has one store. The only identity key is the Keycloak subject. Passwords and Keycloak credentials are not copied.
-- A new seller starts at `PENDING_APPROVAL`. An `ADMIN` may approve, reject, suspend, or reactivate. The actor cannot change their own seller status. `OPERATOR` has none of these actions.
+- A new seller starts at `PENDING_APPROVAL`. An `ADMIN` may approve, reject, suspend, or reactivate. The actor cannot change their own seller status. A customer or seller cannot.
 - The imported local seller subject `11111111-1111-4111-8111-111111111111` is seeded `ACTIVE`, because the catalog seed already assigns the lamp and the shirt to that subject.
 - Catalog and inventory call `GET /api/v1/sellers/me` with the caller's bearer token before a seller creates or publishes a product, sets on-hand stock, or creates a campaign. `ACTIVE` is required. Any other status, including a missing profile, is HTTP 403. If identity does not answer, the write is HTTP 503.
 - An `ADMIN` skips that check. Public catalog reads, checkout, and the inventory saga do not call identity.

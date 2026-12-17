@@ -328,7 +328,7 @@ class PaymentApplicationTests {
     }
 
     @Test
-    void staffCanMonitorPaymentsButAnOperatorCannotSimulateOne() throws Exception {
+    void anAdminCanMonitorPaymentsButAnotherCustomerCannotSimulateOne() throws Exception {
         UUID orderId = UUID.randomUUID();
         MvcResult created = mockMvc.perform(post("/api/v1/payments")
                         .with(customer("payer-monitor"))
@@ -341,13 +341,13 @@ class PaymentApplicationTests {
 
         mockMvc.perform(get("/api/v1/payments/monitor").with(customer("payer-monitor")))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/payments/monitor").with(operator("operator-monitor")))
+        mockMvc.perform(get("/api/v1/payments/monitor").with(admin("admin-monitor")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
-        mockMvc.perform(get("/api/v1/payments/" + id).with(operator("operator-monitor")))
+        mockMvc.perform(get("/api/v1/payments/" + id).with(admin("admin-monitor")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING"));
-        mockMvc.perform(post("/api/v1/payments/" + id + "/simulate-success").with(operator("operator-monitor")))
+        mockMvc.perform(post("/api/v1/payments/" + id + "/simulate-success").with(customer("payer-other")))
                 .andExpect(status().isForbidden());
     }
 
@@ -359,8 +359,8 @@ class PaymentApplicationTests {
         return jwt().jwt(builder -> builder.subject(subject).claim("realm_access", Map.of("roles", List.of("CUSTOMER"))));
     }
 
-    private static RequestPostProcessor operator(String subject) {
-        return jwt().jwt(builder -> builder.subject(subject).claim("realm_access", Map.of("roles", List.of("OPERATOR"))));
+    private static RequestPostProcessor admin(String subject) {
+        return jwt().jwt(builder -> builder.subject(subject).claim("realm_access", Map.of("roles", List.of("ADMIN"))));
     }
 
     @TestConfiguration(proxyBeanMethods = false)

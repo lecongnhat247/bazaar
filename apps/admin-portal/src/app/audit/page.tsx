@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { Empty, PageHeader, Pager } from "@/components/ui";
 import styles from "../admin.module.css";
 
 type Entry = {
@@ -13,23 +14,25 @@ type Entry = {
   resultStatus: string;
   createdAt: string;
 };
-type Page = { items: Entry[]; totalItems: number };
+type Page = { items: Entry[]; totalItems: number; totalPages: number };
 
 export default function AuditPage() {
+  const [pageIndex, setPageIndex] = useState(0);
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api<Page>("/api/backend/identity/audit?size=50")
-      .then(setPage)
+    api<Page>(`/api/backend/identity/audit?size=20&page=${pageIndex}`)
+      .then((body) => {
+        setPage(body);
+        setError(null);
+      })
       .catch((caught: unknown) => setError(caught instanceof ApiError ? caught.message : "The audit log could not load."));
-  }, []);
+  }, [pageIndex]);
 
   return (
     <main>
-      <p className={styles.kicker}>Record</p>
-      <h1 className={styles.title}>Audit</h1>
-      <p className={styles.lede}>Seller decisions and account-status changes from identity. Product moderation stays on the product page because catalog does not read the identity database.</p>
+      <PageHeader kicker="Platform" title="Audit" lede="Seller decisions and account-status changes from identity. The API pages this list. It does not filter by actor, action, or date. Product moderation stays on the product page." />
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       <p className={styles.note}>{page ? `${page.totalItems} entries` : "Loading the audit log."}</p>
       <div className={styles.tableWrap}>
@@ -50,6 +53,8 @@ export default function AuditPage() {
           </tbody>
         </table>
       </div>
+      {page && page.items.length === 0 ? <Empty>No audit rows yet.</Empty> : null}
+      <Pager page={pageIndex} pages={page?.totalPages ?? 0} onPage={setPageIndex} />
     </main>
   );
 }

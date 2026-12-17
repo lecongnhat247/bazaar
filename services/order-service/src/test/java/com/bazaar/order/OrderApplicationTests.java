@@ -952,10 +952,10 @@ class OrderApplicationTests {
     }
 
     @Test
-    void onlyStaffCanMonitorOrders() throws Exception {
+    void onlyAnAdminCanMonitorOrders() throws Exception {
         mockMvc.perform(get("/api/v1/orders/monitor").with(customer("buyer-monitor")))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/orders/monitor").with(operator("operator-monitor")))
+        mockMvc.perform(get("/api/v1/orders/monitor").with(admin("admin-monitor")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(0));
     }
@@ -1008,8 +1008,6 @@ class OrderApplicationTests {
                 .isEqualTo(403);
         assertThat(fulfil("admin-iso", id, "PACKED", null, null, admin("admin-iso")).getResponse().getStatus())
                 .isEqualTo(403);
-        assertThat(fulfil("operator-iso", id, "PACKED", null, null, operator("operator-iso")).getResponse()
-                .getStatus()).isEqualTo(403);
         assertThat(jdbc.queryForObject(
                 "SELECT status FROM fulfillment WHERE order_id = ?::uuid AND seller_id = 'seller-1'",
                 String.class, id)).isEqualTo("PENDING");
@@ -1134,12 +1132,12 @@ class OrderApplicationTests {
 
     @Test
     void couponEligibilityIsDecidedByTheServer() throws Exception {
-        for (RequestPostProcessor who : List.of(customer("buyer-elig"), seller("seller-1"), operator("op-elig"))) {
+        for (RequestPostProcessor who : List.of(customer("buyer-elig"), seller("seller-1"))) {
             mockMvc.perform(post("/api/v1/orders/coupons").with(who).contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(couponBody("NOPE-CODE", Map.of()))))
                     .andExpect(status().isForbidden());
         }
-        mockMvc.perform(get("/api/v1/orders/coupons").with(operator("op-elig"))).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/orders/coupons").with(admin("admin-elig"))).andExpect(status().isOk());
 
         // invalid shapes
         assertThat(createCouponStatus("BAD-PERCENT", mapOf("discountType", "PERCENT"))).isEqualTo(400);
@@ -1201,7 +1199,7 @@ class OrderApplicationTests {
                 .andReturn(), "campaign");
 
         createCoupon("ELIG-OFF", Map.of());
-        mockMvc.perform(patch("/api/v1/orders/coupons/ELIG-OFF").with(operator("op-elig"))
+        mockMvc.perform(patch("/api/v1/orders/coupons/ELIG-OFF").with(customer("buyer-elig"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"DISABLED\"}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/v1/orders/coupons/ELIG-OFF").with(admin("admin-coupon"))
@@ -1297,9 +1295,6 @@ class OrderApplicationTests {
         mockMvc.perform(post("/api/v1/orders/finance/commission-rates").with(seller("seller-2"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"sellerId\":\"seller-2\",\"rateBps\":1500}"))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/v1/orders/finance/commission-rates").with(operator("op-comm"))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"sellerId\":\"seller-2\",\"rateBps\":1500}"))
-                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/orders/finance/commission-rates").with(admin("admin-comm"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"sellerId\":\"seller-2\",\"rateBps\":4000}"))
                 .andExpect(status().isBadRequest());
@@ -1325,7 +1320,7 @@ class OrderApplicationTests {
         assertThat(ledgerOf(id)).isEqualTo(entries);
         String later = confirmed("buyer-comm", "comm-key-00002", null, SHIRT);
         assertThat(amount(ledgerOf(later), "seller-2", "SELLER_PAYABLE", "COMMISSION")).isEqualByComparingTo("-3.90");
-        mockMvc.perform(get("/api/v1/orders/finance/commission-rates").with(operator("op-comm")))
+        mockMvc.perform(get("/api/v1/orders/finance/commission-rates").with(admin("admin-comm")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.defaultRateBps").value(1000))
                 .andExpect(jsonPath("$.rates.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
@@ -1368,7 +1363,7 @@ class OrderApplicationTests {
         assertThat(fulfil("seller-1", id, "PACKED", null, null).getResponse().getStatus()).isEqualTo(200);
         assertThat(fulfil("seller-1", id, "SHIPPED", "TRACK-RRR1", null).getResponse().getStatus()).isEqualTo(200);
 
-        for (RequestPostProcessor who : List.of(operator("op-refund"), seller("seller-1"), customer("buyer-refund"))) {
+        for (RequestPostProcessor who : List.of(seller("seller-1"), customer("buyer-refund"))) {
             mockMvc.perform(post("/api/v1/orders/finance/refunds").with(who)
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isForbidden());
@@ -1422,8 +1417,6 @@ class OrderApplicationTests {
         BigDecimal settledBefore = mine("seller-1", "settled");
 
         assertThat(settle(null, "seller-1", admin("admin-settle")).getResponse().getStatus()).isEqualTo(400);
-        assertThat(settle("settle-run-0001", "seller-1", operator("op-settle")).getResponse().getStatus())
-                .isEqualTo(403);
         assertThat(settle("settle-run-0001", "seller-1", seller("seller-1")).getResponse().getStatus())
                 .isEqualTo(403);
 
@@ -1466,7 +1459,7 @@ class OrderApplicationTests {
         String carryJson = settle("settle-run-0003", "seller-1", admin("admin-settle")).getResponse()
                 .getContentAsString();
         assertThat((List<?>) com.jayway.jsonpath.JsonPath.read(carryJson, "$.settlements")).isEmpty();
-        mockMvc.perform(get("/api/v1/orders/finance/settlements").with(operator("op-settle")))
+        mockMvc.perform(get("/api/v1/orders/finance/settlements").with(admin("admin-settle")))
                 .andExpect(status().isOk());
         assertThat(reconciliation().balanced()).isTrue();
     }
@@ -1516,7 +1509,7 @@ class OrderApplicationTests {
 
         jdbc.update("UPDATE order_item SET line_total = line_total + 1 WHERE order_id = ?::uuid", id);
         try {
-            String json = mockMvc.perform(get("/api/v1/orders/finance/reconciliation").with(operator("op-recon")))
+            String json = mockMvc.perform(get("/api/v1/orders/finance/reconciliation").with(admin("admin-recon")))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.balanced").value(false))
                     .andReturn().getResponse().getContentAsString();
@@ -1642,7 +1635,7 @@ class OrderApplicationTests {
     }
 
     private int couponUsed(String code) throws Exception {
-        String json = mockMvc.perform(get("/api/v1/orders/coupons").with(operator("op-coupons")))
+        String json = mockMvc.perform(get("/api/v1/orders/coupons").with(admin("admin-coupons")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         List<Integer> used = com.jayway.jsonpath.JsonPath.read(json, "$[?(@.terms.code == '" + code + "')].used");
         return used.getFirst();
@@ -1662,7 +1655,7 @@ class OrderApplicationTests {
 
     private List<Map<String, Object>> ledgerOf(String orderId) throws Exception {
         String json = mockMvc.perform(get("/api/v1/orders/finance/ledger").param("orderId", orderId)
-                        .param("size", "100").with(operator("op-ledger")))
+                        .param("size", "100").with(admin("admin-ledger")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return com.jayway.jsonpath.JsonPath.read(json, "$.items");
     }
@@ -1710,7 +1703,7 @@ class OrderApplicationTests {
     }
 
     private Reconciled reconciliation() throws Exception {
-        String json = mockMvc.perform(get("/api/v1/orders/finance/reconciliation").with(operator("op-recon-all")))
+        String json = mockMvc.perform(get("/api/v1/orders/finance/reconciliation").with(admin("admin-recon")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return new Reconciled(com.jayway.jsonpath.JsonPath.read(json, "$.balanced"));
     }
@@ -1735,10 +1728,6 @@ class OrderApplicationTests {
 
     private static RequestPostProcessor admin(String subject) {
         return jwt().jwt(builder -> builder.subject(subject).claim("realm_access", Map.of("roles", List.of("ADMIN"))));
-    }
-
-    private static RequestPostProcessor operator(String subject) {
-        return jwt().jwt(builder -> builder.subject(subject).claim("realm_access", Map.of("roles", List.of("OPERATOR"))));
     }
 
     private static HttpServer startDownstream() {

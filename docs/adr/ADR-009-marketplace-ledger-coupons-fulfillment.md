@@ -55,7 +55,7 @@ Reconciliation
 
 Roles
 
-- SELLER: own fulfillment and own earnings. ADMIN: creates coupons, sets commission, runs settlement, writes refund adjustments. OPERATOR: reads coupons, ledger, rates, settlements, reconciliation. CUSTOMER: nothing of this.
+- SELLER: own fulfillment and own earnings. ADMIN: reads and writes coupons, commission, settlement, refund adjustments, the ledger, and reconciliation. CUSTOMER: nothing of this.
 
 ## Consequences
 

@@ -26,7 +26,7 @@ import com.bazaar.identity.api.StaffPage;
 @Service
 public class UserProfileService {
 
-    static final Set<String> APPLICATION_ROLES = Set.of("CUSTOMER", "SELLER", "ADMIN", "OPERATOR");
+    static final Set<String> APPLICATION_ROLES = Set.of("CUSTOMER", "SELLER", "ADMIN");
 
     private final UserProfileRepository profiles;
     private final UserAuditRepository audits;
@@ -119,7 +119,7 @@ public class UserProfileService {
 
     private static boolean staff(Jwt jwt) {
         Set<String> roles = rolesFrom(jwt);
-        return roles.contains("ADMIN") || roles.contains("OPERATOR");
+        return roles.contains("ADMIN");
     }
 
     private static String like(String value) {

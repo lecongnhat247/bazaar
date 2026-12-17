@@ -1021,10 +1021,10 @@ class InventoryApplicationTests {
     }
 
     @Test
-    void onlyStaffCanMonitorEveryCampaign() throws Exception {
+    void onlyAnAdminCanMonitorEveryCampaign() throws Exception {
         mockMvc.perform(get("/api/v1/inventory/campaigns/monitor").with(seller("seller-monitor")))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/v1/inventory/campaigns/monitor").with(operator("operator-monitor")))
+        mockMvc.perform(get("/api/v1/inventory/campaigns/monitor").with(admin("admin-monitor")))
                 .andExpect(status().isOk());
     }
 
@@ -1042,8 +1042,8 @@ class InventoryApplicationTests {
         return jwt().jwt(builder -> builder.subject(subject).claim("realm_access", Map.of("roles", List.of("SELLER"))));
     }
 
-    private static RequestPostProcessor operator(String subject) {
-        return jwt().jwt(builder -> builder.subject(subject).claim("realm_access", Map.of("roles", List.of("OPERATOR"))));
+    private static RequestPostProcessor admin(String subject) {
+        return jwt().jwt(builder -> builder.subject(subject).claim("realm_access", Map.of("roles", List.of("ADMIN"))));
     }
 
     private static Jwt token(String subject, String role) {

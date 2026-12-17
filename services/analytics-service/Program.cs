@@ -123,11 +123,11 @@ static IResult? RequireStaff(HttpRequest request, AnalyticsOptions options)
     var caller = Optional(request, options);
     if (caller is null)
     {
-        return Results.Json(new { detail = "Staff reports require an administrator or an operator." }, statusCode: 401);
+        return Results.Json(new { detail = "Staff reports require an administrator." }, statusCode: 401);
     }
     if (!caller.Staff)
     {
-        return Results.Json(new { detail = "Staff reports require an administrator or an operator." }, statusCode: 403);
+        return Results.Json(new { detail = "Staff reports require an administrator." }, statusCode: 403);
     }
     return null;
 }

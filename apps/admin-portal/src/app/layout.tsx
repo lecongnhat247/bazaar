@@ -15,7 +15,7 @@ const sans = Outfit({
 
 export const metadata: Metadata = {
   title: "BAZAAR Admin Portal",
-  description: "Staff desk for users, sellers, catalog moderation, campaigns, orders, and payments.",
+  description: "Administrator desk for sellers, catalog moderation, coupons, and the ledger. Orders and payments are read-only.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

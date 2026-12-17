@@ -83,7 +83,7 @@ The notification service reads `KAFKA_BROKERS` and does not wait for the broker 
 
 One Postgres container holds `identity_db`, `catalog_db`, `inventory_db`, `order_db`, `payment_db`, `keycloak_db`, and `notification_db`. Each has its own user. Business services do not connect to `keycloak_db`. Flyway migrates the five Java business databases. The notification service creates its own table. Hibernate does not create tables.
 
-Keycloak imports the `bazaar` realm from `infrastructure/keycloak/bazaar-realm.json` on startup. The realm roles are `CUSTOMER`, `SELLER`, `ADMIN`, and `OPERATOR`. Local users use the same names with passwords `customer_local`, `seller_local`, `admin_local`, and `operator_local`. The public client `bazaar-dev` allows the authorization code flow and, for local curl only, a direct access grant. There is no client secret.
+Keycloak imports the `bazaar` realm from `infrastructure/keycloak/bazaar-realm.json` on startup. The realm roles are `CUSTOMER`, `SELLER`, and `ADMIN`. Local users use the same names with passwords `customer_local`, `seller_local`, and `admin_local`. The public client `bazaar-dev` allows the authorization code flow and, for local curl only, a direct access grant. There is no client secret.
 
 Tokens are issued at `http://localhost:8088/realms/bazaar`. Services inside Compose load signing keys from `http://keycloak:8080`. A request to Keycloak for a customer token:
 

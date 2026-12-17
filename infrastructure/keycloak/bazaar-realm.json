@@ -21,10 +21,6 @@
       {
         "name": "ADMIN",
         "description": "Marketplace administrator"
-      },
-      {
-        "name": "OPERATOR",
-        "description": "Marketplace operator"
       }
     ]
   },
@@ -108,24 +104,6 @@
       ],
       "realmRoles": [
         "ADMIN"
-      ]
-    },
-    {
-      "username": "operator",
-      "enabled": true,
-      "email": "operator@localhost",
-      "emailVerified": true,
-      "firstName": "Local",
-      "lastName": "Operator",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "operator_local",
-          "temporary": false
-        }
-      ],
-      "realmRoles": [
-        "OPERATOR"
       ]
     }
   ]

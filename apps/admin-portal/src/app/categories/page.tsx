@@ -65,7 +65,7 @@ export default function CategoriesPage() {
             {editing ? <button className={styles.quiet} type="button" onClick={() => { setEditing(null); setName(""); }}>Cancel</button> : null}
           </div>
         </form>
-      ) : <p className={styles.note}>An operator can read categories. Only an administrator can create or rename one.</p>}
+      ) : null}
       <div className={styles.tableWrap}>
         <table>
           <thead><tr><th>Name</th><th>Slug</th>{admin ? <th>Action</th> : null}</tr></thead>

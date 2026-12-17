@@ -1,19 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isAdmin, isStaff, tokenRoles } from "./roles.ts";
+import { isAdmin, tokenRoles } from "./roles.ts";
 
 function token(payload: object): string {
   return `header.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.signature`;
 }
 
-test("admin can write and an operator can only read", () => {
+test("only an admin opens the desk", () => {
   const admin = tokenRoles(token({ realm_access: { roles: ["ADMIN"] } }));
-  const operator = tokenRoles(token({ realm_access: { roles: ["OPERATOR"] } }));
   const seller = tokenRoles(token({ realm_access: { roles: ["SELLER"] } }));
-  assert.equal(isStaff(admin), true);
+  const customer = tokenRoles(token({ realm_access: { roles: ["CUSTOMER"] } }));
   assert.equal(isAdmin(admin), true);
-  assert.equal(isStaff(operator), true);
-  assert.equal(isAdmin(operator), false);
-  assert.equal(isStaff(seller), false);
+  assert.equal(isAdmin(seller), false);
+  assert.equal(isAdmin(customer), false);
   assert.deepEqual(tokenRoles("not-a-token"), []);
 });

@@ -19,7 +19,7 @@ Phase 5 needs platform, seller, product, and flash-sale reports. The order servi
 - Flash-sale figures are confirmed orders that carried `campaignId`. There is no flash-sale-completed event. Category comes from catalog product events, otherwise `unknown`.
 - Settlement reports stay `{ available: false, reason: "Settlement is not published on the event stream." }`.
 - Day, week, and month are derived in UTC. Week starts on Monday. There is no `DimDate` table. The projection tables are `analytics_event`, `fact_order`, `fact_order_item`, `fact_payment`, `fact_seller_amount`, and `dim_product`. They are rewritten from the fold. That is a practical model, not a warehouse.
-- Staff routes require ADMIN or OPERATOR. A seller path id must equal the token subject unless the caller is staff. `?sellerId=` is rejected. Rebuild is ADMIN only and folds stored rows. It cannot replay Kafka.
+- Staff routes require ADMIN. A seller path id must equal the token subject unless the caller is an administrator. `?sellerId=` is rejected. Rebuild is ADMIN only and folds stored rows. It cannot replay Kafka.
 - SQL Server runs only under Compose profile `analytics`. The default Compose stack and the kind chart do not start it. Readiness is the database, or the memory store. Kafka and Keycloak are not readiness dependencies.
 
 ## Consequences

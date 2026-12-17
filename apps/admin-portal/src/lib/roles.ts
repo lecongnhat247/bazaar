@@ -17,10 +17,6 @@ export function tokenRoles(accessToken: string): string[] {
   }
 }
 
-export function isStaff(roles: string[]): boolean {
-  return roles.includes("ADMIN") || roles.includes("OPERATOR");
-}
-
 export function isAdmin(roles: string[]): boolean {
   return roles.includes("ADMIN");
 }
